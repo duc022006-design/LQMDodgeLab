@@ -1,0 +1,455 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B10000010000000000000001 /* LQMDodgeLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000001 /* LQMDodgeLabApp.swift */; };
+		B10000010000000000000002 /* HeroSkillModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000002 /* HeroSkillModel.swift */; };
+		B10000010000000000000003 /* GameMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000003 /* GameMode.swift */; };
+		B10000010000000000000004 /* PerformanceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000004 /* PerformanceSettings.swift */; };
+		B10000010000000000000005 /* ScoreStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000005 /* ScoreStore.swift */; };
+		B10000010000000000000006 /* ThermalManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000006 /* ThermalManager.swift */; };
+		B10000010000000000000007 /* TextureCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000007 /* TextureCache.swift */; };
+		B10000010000000000000008 /* SpritePool.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000008 /* SpritePool.swift */; };
+		B10000010000000000000009 /* SoundEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000009 /* SoundEngine.swift */; };
+		B1000001000000000000000A /* CollisionMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000A /* CollisionMath.swift */; };
+		B1000001000000000000000B /* ActiveHazard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000B /* ActiveHazard.swift */; };
+		B1000001000000000000000C /* DodgeArenaScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000C /* DodgeArenaScene.swift */; };
+		B1000001000000000000000D /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000D /* RootView.swift */; };
+		B1000001000000000000000E /* HomeMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000E /* HomeMenuView.swift */; };
+		B1000001000000000000000F /* ArenaContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000000F /* ArenaContainerView.swift */; };
+		B10000010000000000000010 /* PracticeSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000010 /* PracticeSetupView.swift */; };
+		B10000010000000000000011 /* LeaderboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000011 /* LeaderboardView.swift */; };
+		B10000010000000000000012 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000012 /* SettingsView.swift */; };
+		B10000010000000000000014 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000014 /* Assets.xcassets */; };
+		B10000010000000000000015 /* CollisionAndSeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000015 /* CollisionAndSeedTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C10000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000010000000000000001;
+			remoteInfo = LQMDodgeLab;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A10000010000000000000001 /* LQMDodgeLabApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LQMDodgeLabApp.swift; sourceTree = "<group>"; };
+		A10000010000000000000002 /* HeroSkillModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeroSkillModel.swift; sourceTree = "<group>"; };
+		A10000010000000000000003 /* GameMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameMode.swift; sourceTree = "<group>"; };
+		A10000010000000000000004 /* PerformanceSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceSettings.swift; sourceTree = "<group>"; };
+		A10000010000000000000005 /* ScoreStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreStore.swift; sourceTree = "<group>"; };
+		A10000010000000000000006 /* ThermalManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThermalManager.swift; sourceTree = "<group>"; };
+		A10000010000000000000007 /* TextureCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextureCache.swift; sourceTree = "<group>"; };
+		A10000010000000000000008 /* SpritePool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpritePool.swift; sourceTree = "<group>"; };
+		A10000010000000000000009 /* SoundEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundEngine.swift; sourceTree = "<group>"; };
+		A1000001000000000000000A /* CollisionMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollisionMath.swift; sourceTree = "<group>"; };
+		A1000001000000000000000B /* ActiveHazard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveHazard.swift; sourceTree = "<group>"; };
+		A1000001000000000000000C /* DodgeArenaScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DodgeArenaScene.swift; sourceTree = "<group>"; };
+		A1000001000000000000000D /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A1000001000000000000000E /* HomeMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeMenuView.swift; sourceTree = "<group>"; };
+		A1000001000000000000000F /* ArenaContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArenaContainerView.swift; sourceTree = "<group>"; };
+		A10000010000000000000010 /* PracticeSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeSetupView.swift; sourceTree = "<group>"; };
+		A10000010000000000000011 /* LeaderboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaderboardView.swift; sourceTree = "<group>"; };
+		A10000010000000000000012 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A10000010000000000000013 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000010000000000000014 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A10000010000000000000015 /* CollisionAndSeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollisionAndSeedTests.swift; sourceTree = "<group>"; };
+		A20000010000000000000001 /* LQMDodgeLab.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LQMDodgeLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000010000000000000002 /* LQMDodgeLabTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LQMDodgeLabTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F10000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F10000010000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		G00000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				G00000010000000000000002 /* LQMDodgeLab */,
+				G00000010000000000000008 /* LQMDodgeLabTests */,
+				G00000010000000000000009 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		G00000010000000000000002 /* LQMDodgeLab */ = {
+			isa = PBXGroup;
+			children = (
+				G00000010000000000000003 /* App */,
+				G00000010000000000000004 /* Models */,
+				G00000010000000000000005 /* Engine */,
+				G00000010000000000000006 /* Views */,
+				G00000010000000000000007 /* Resources */,
+			);
+			path = LQMDodgeLab;
+			sourceTree = "<group>";
+		};
+		G00000010000000000000003 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000001 /* LQMDodgeLabApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		G00000010000000000000004 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000002 /* HeroSkillModel.swift */,
+				A10000010000000000000003 /* GameMode.swift */,
+				A10000010000000000000004 /* PerformanceSettings.swift */,
+				A10000010000000000000005 /* ScoreStore.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		G00000010000000000000005 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000006 /* ThermalManager.swift */,
+				A10000010000000000000007 /* TextureCache.swift */,
+				A10000010000000000000008 /* SpritePool.swift */,
+				A10000010000000000000009 /* SoundEngine.swift */,
+				A1000001000000000000000A /* CollisionMath.swift */,
+				A1000001000000000000000B /* ActiveHazard.swift */,
+				A1000001000000000000000C /* DodgeArenaScene.swift */,
+			);
+			path = Engine;
+			sourceTree = "<group>";
+		};
+		G00000010000000000000006 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				A1000001000000000000000D /* RootView.swift */,
+				A1000001000000000000000E /* HomeMenuView.swift */,
+				A1000001000000000000000F /* ArenaContainerView.swift */,
+				A10000010000000000000010 /* PracticeSetupView.swift */,
+				A10000010000000000000011 /* LeaderboardView.swift */,
+				A10000010000000000000012 /* SettingsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		G00000010000000000000007 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000013 /* Info.plist */,
+				A10000010000000000000014 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		G00000010000000000000008 /* LQMDodgeLabTests */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000015 /* CollisionAndSeedTests.swift */,
+			);
+			path = LQMDodgeLabTests;
+			sourceTree = "<group>";
+		};
+		G00000010000000000000009 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A20000010000000000000001 /* LQMDodgeLab.app */,
+				A20000010000000000000002 /* LQMDodgeLabTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E10000010000000000000001 /* LQMDodgeLab */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E20000010000000000000002 /* Build configuration list for PBXNativeTarget "LQMDodgeLab" */;
+			buildPhases = (
+				F20000010000000000000001 /* Sources */,
+				F10000010000000000000001 /* Frameworks */,
+				F30000010000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LQMDodgeLab;
+			productName = LQMDodgeLab;
+			productReference = A20000010000000000000001 /* LQMDodgeLab.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E10000010000000000000002 /* LQMDodgeLabTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E20000010000000000000003 /* Build configuration list for PBXNativeTarget "LQMDodgeLabTests" */;
+			buildPhases = (
+				F20000010000000000000002 /* Sources */,
+				F10000010000000000000002 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E30000010000000000000001 /* PBXTargetDependency */,
+			);
+			name = LQMDodgeLabTests;
+			productName = LQMDodgeLabTests;
+			productReference = A20000010000000000000002 /* LQMDodgeLabTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D00000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					E10000010000000000000001 = {
+						CreatedOnToolsVersion = 15.4;
+					};
+					E10000010000000000000002 = {
+						CreatedOnToolsVersion = 15.4;
+						TestTargetID = E10000010000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = E20000010000000000000001 /* Build configuration list for PBXProject "LQMDodgeLab" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = vi;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				vi,
+				en,
+				Base,
+			);
+			mainGroup = G00000010000000000000001;
+			productRefGroup = G00000010000000000000009 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E10000010000000000000001 /* LQMDodgeLab */,
+				E10000010000000000000002 /* LQMDodgeLabTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F30000010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000010000000000000014 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F20000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000010000000000000001 /* LQMDodgeLabApp.swift in Sources */,
+				B10000010000000000000002 /* HeroSkillModel.swift in Sources */,
+				B10000010000000000000003 /* GameMode.swift in Sources */,
+				B10000010000000000000004 /* PerformanceSettings.swift in Sources */,
+				B10000010000000000000005 /* ScoreStore.swift in Sources */,
+				B10000010000000000000006 /* ThermalManager.swift in Sources */,
+				B10000010000000000000007 /* TextureCache.swift in Sources */,
+				B10000010000000000000008 /* SpritePool.swift in Sources */,
+				B10000010000000000000009 /* SoundEngine.swift in Sources */,
+				B1000001000000000000000A /* CollisionMath.swift in Sources */,
+				B1000001000000000000000B /* ActiveHazard.swift in Sources */,
+				B1000001000000000000000C /* DodgeArenaScene.swift in Sources */,
+				B1000001000000000000000D /* RootView.swift in Sources */,
+				B1000001000000000000000E /* HomeMenuView.swift in Sources */,
+				B1000001000000000000000F /* ArenaContainerView.swift in Sources */,
+				B10000010000000000000010 /* PracticeSetupView.swift in Sources */,
+				B10000010000000000000011 /* LeaderboardView.swift in Sources */,
+				B10000010000000000000012 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F20000010000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000010000000000000015 /* CollisionAndSeedTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E30000010000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000010000000000000001 /* LQMDodgeLab */;
+			targetProxy = C10000010000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		E40000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		E40000010000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E40000010000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = LQMDodgeLab/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lqmdodgelab.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E40000010000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = LQMDodgeLab/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lqmdodgelab.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E40000010000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lqmdodgelab.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LQMDodgeLab.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LQMDodgeLab";
+			};
+			name = Debug;
+		};
+		E40000010000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.lqmdodgelab.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LQMDodgeLab.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LQMDodgeLab";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E20000010000000000000001 /* Build configuration list for PBXProject "LQMDodgeLab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E40000010000000000000001 /* Debug */,
+				E40000010000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E20000010000000000000002 /* Build configuration list for PBXNativeTarget "LQMDodgeLab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E40000010000000000000003 /* Debug */,
+				E40000010000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E20000010000000000000003 /* Build configuration list for PBXNativeTarget "LQMDodgeLabTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E40000010000000000000005 /* Debug */,
+				E40000010000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D00000010000000000000001 /* Project object */;
+}

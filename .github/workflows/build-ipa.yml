@@ -1,0 +1,55 @@
+name: Build iOS IPA (LQMDodgeLab)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-ipa:
+    name: Build Unsigned Release IPA
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build Release App (iphoneos, ARM64)
+        run: |
+          xcodebuild \
+            -project LQMDodgeLab.xcodeproj \
+            -scheme LQMDodgeLab \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package LQMDodgeLab.ipa
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/LQMDodgeLab.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: LQMDodgeLab.app not found at $APP_PATH"
+            exit 1
+          fi
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          cd build
+          zip -r -9 LQMDodgeLab.ipa Payload
+          ls -lh LQMDodgeLab.ipa
+
+      - name: Upload LQMDodgeLab.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LQMDodgeLab-iOS-IPA
+          path: build/LQMDodgeLab.ipa
+          retention-days: 30
