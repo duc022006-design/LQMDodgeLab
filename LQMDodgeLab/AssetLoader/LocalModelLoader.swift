@@ -436,32 +436,25 @@ final class CharacterAnimationController {
     private func bindEmbeddedClips(_ clips: [ExtractedAnimationClip], onto root: SCNNode) {
         guard !clips.isEmpty else { return }
 
-        func matchClip(keywords: [String]) -> ExtractedAnimationClip? {
-            for kw in keywords {
-                if let hit = clips.first(where: { $0.name.localizedCaseInsensitiveContains(kw) }) {
-                    return hit
-                }
-            }
-            return nil
-        }
-
+        let clipNames = clips.map { $0.name }
         var chosen: [ClipRole: ExtractedAnimationClip] = [:]
-        if let c = matchClip(keywords: ["idle", "stand", "wait", "breath", "rest"]) {
-            chosen[.idle] = c
+
+        if let idx = GLBSceneBuilder.bestAnimationIndex(for: .idle, among: clipNames) {
+            chosen[.idle] = clips[idx]
         }
-        if let c = matchClip(keywords: ["run", "sprint", "jog", "walk", "move", "locomot"]) {
-            chosen[.run] = c
+        if let idx = GLBSceneBuilder.bestAnimationIndex(for: .run, among: clipNames) {
+            chosen[.run] = clips[idx]
         }
-        if let c = matchClip(keywords: ["hit", "hurt", "damage", "flinch", "impact", "react"]) {
-            chosen[.hit] = c
+        if let idx = GLBSceneBuilder.bestAnimationIndex(for: .hit, among: clipNames) {
+            chosen[.hit] = clips[idx]
         }
-        if let c = matchClip(keywords: ["dash", "dodge", "roll", "slide"]) {
-            chosen[.dash] = c
+        if let idx = GLBSceneBuilder.bestAnimationIndex(for: .dash, among: clipNames) {
+            chosen[.dash] = clips[idx]
         } else if let runClip = chosen[.run] {
             chosen[.dash] = runClip
         }
 
-        // Nếu file .glb chỉ có đúng 1 clip không đặt tên rõ, gán cho trạng thái chạy/idle mặc định
+        // Nếu file .glb chỉ có clip không đặt tên rõ, gán cho trạng thái chạy/idle mặc định
         if chosen.isEmpty, let first = clips.first {
             chosen[.idle] = first
             chosen[.run] = first
@@ -652,7 +645,8 @@ final class HeroVisualInstance {
     }
 
     /// Tách riêng bản sao `SCNGeometry` & `SCNMaterial` cho từng nhân vật (vẫn chia sẻ GPU vertex buffers)
-    /// giúp hiệu ứng chớp đỏ `emission` khi trúng đòn không làm nháy lây sang các nhân vật dùng chung `.glb`.
+    /// giúp hiệu ứng chớp đỏ `emission` khi trúng đòn không làm nháy lây sang các nhân vật dùng chung `.glb`,
+    /// đồng thời bảo toàn & gắn lại `SCNSkinner` lên bản `copiedGeo` mới để hoạt ảnh xương không bị đứt.
     private static func makeUniqueMaterials(in root: SCNNode) -> [SCNMaterial] {
         var collected: [SCNMaterial] = []
 
@@ -666,6 +660,19 @@ final class HeroVisualInstance {
                 }
                 copiedGeo.materials = copiedMats
                 node.geometry = copiedGeo
+
+                if let existingSkinner = node.skinner {
+                    let reboundSkinner = SCNSkinner(
+                        baseGeometry: copiedGeo,
+                        bones: existingSkinner.bones,
+                        boneInverseBindTransforms: existingSkinner.boneInverseBindTransforms,
+                        boneWeights: existingSkinner.boneWeights,
+                        boneIndices: existingSkinner.boneIndices
+                    )
+                    reboundSkinner.skeleton = existingSkinner.skeleton
+                    node.skinner = reboundSkinner
+                }
+
                 collected.append(contentsOf: copiedMats)
             }
             for child in node.childNodes {
@@ -712,12 +719,26 @@ final class LocalModelLoader {
     static let standardCharacterHeightMeters: Float = 1.80
 
     private static let supportedExtensions = ["glb", "usdz", "scn", "dae", "fbx"]
+    private static let bundledMapPropStems = [
+        "prop_tower",
+        "prop_wall",
+        "prop_bush",
+        "prop_pine_group",
+        "prop_rock_group",
+        "prop_banner_blue",
+        "prop_banner_red"
+    ]
 
     private let cacheLock = NSLock()
-    private var cachedHeroPrototype: LoadedModelPrototype?
-    private var cachedEnemyPrototype: LoadedModelPrototype?
+    private var cachedDocumentsHeroPrototype: LoadedModelPrototype?
+    private var cachedBundleHeroPrototype: LoadedModelPrototype?
+    private var cachedDocumentsEnemyPrototype: LoadedModelPrototype?
+    private var cachedBundleEnemyPrototype: LoadedModelPrototype?
     private var cachedMapPrototype: LoadedModelPrototype?
-    private var perChampionPrototypes: [String: LoadedModelPrototype] = [:]
+    private var perChampionDocumentsPrototypes: [String: LoadedModelPrototype] = [:]
+    private var perChampionBundlePrototypes: [String: LoadedModelPrototype] = [:]
+    private var mapPropPrototypes: [String: SCNNode] = [:]
+    private var missingMapPropStems: Set<String> = []
     private var lastCatalog: LoadedModelCatalog?
 
     init() {
@@ -769,16 +790,34 @@ final class LocalModelLoader {
 
             var allDiagnostics: [String] = []
 
-            // 1. Nạp Hero (0% -> 35%)
+            // 1. Nạp Hero (0% -> 38%): ưu tiên Documents/<tướng>.glb > Documents/hero.glb > Bundle/<tướng>.glb > Bundle/hero.glb > Bundle/nakroth.glb
             snapshot.currentSlot = .hero
             snapshot.progress = 0.06
-            snapshot.statusMessage = "Đang kiểm tra mô hình tướng người chơi (hero.glb)..."
+            snapshot.statusMessage = "Đang kiểm tra mô hình tướng người chơi (hero.glb / nakroth.glb)..."
             Self.updateStep(&snapshot.steps, slot: .hero, phase: .scanning)
             progressHandler?(snapshot)
 
-            let heroProto = self.loadSlotPrototypeSync(
+            var perChampDocs: [String: LoadedModelPrototype] = [:]
+            var perChampBundle: [String: LoadedModelPrototype] = [:]
+
+            let docHeroProto = self.loadSlotPrototypeSync(
                 slot: .hero,
+                location: .documentsOnly,
                 normalizeToHeroHeight: true,
+                championHint: nil,
+                diagnostics: &allDiagnostics,
+                onParsingFile: { filename in
+                    snapshot.progress = 0.14
+                    snapshot.statusMessage = "Đang giải mã \(filename) và chuẩn hóa 1.80m..."
+                    Self.updateStep(&snapshot.steps, slot: .hero, phase: .parsing(filename: filename))
+                    progressHandler?(snapshot)
+                }
+            )
+            let bundleHeroProto = self.loadSlotPrototypeSync(
+                slot: .hero,
+                location: .bundleOnly,
+                normalizeToHeroHeight: true,
+                championHint: nil,
                 diagnostics: &allDiagnostics,
                 onParsingFile: { filename in
                     snapshot.progress = 0.18
@@ -787,75 +826,202 @@ final class LocalModelLoader {
                     progressHandler?(snapshot)
                 }
             )
-            let heroSource = heroProto?.sourceKind ?? .proceduralFallback
+
+            for (idx, playable) in PlayableHeroDefinition.allPlayable.enumerated() {
+                let candidateStems = Self.uniqueStems([playable.id, playable.name.lowercased()])
+                let stepProg = 0.20 + (Double(idx) / Double(max(1, PlayableHeroDefinition.allPlayable.count))) * 0.16
+
+                if let docChamp = self.loadNamedCharacterPrototypeSync(
+                    stems: candidateStems,
+                    location: .documentsOnly,
+                    championHint: playable.id,
+                    diagnostics: &allDiagnostics,
+                    onParsingFile: { filename in
+                        snapshot.progress = stepProg
+                        snapshot.statusMessage = "Đang giải mã \(filename) và chuẩn hóa 1.80m..."
+                        Self.updateStep(&snapshot.steps, slot: .hero, phase: .parsing(filename: filename))
+                        progressHandler?(snapshot)
+                    }
+                ) {
+                    perChampDocs[playable.id] = docChamp
+                }
+
+                if let bundleChamp = self.loadNamedCharacterPrototypeSync(
+                    stems: candidateStems,
+                    location: .bundleOnly,
+                    championHint: playable.id,
+                    diagnostics: &allDiagnostics,
+                    onParsingFile: { filename in
+                        snapshot.progress = stepProg
+                        snapshot.statusMessage = "Đang nạp tướng 3D \(filename)..."
+                        Self.updateStep(&snapshot.steps, slot: .hero, phase: .parsing(filename: filename))
+                        progressHandler?(snapshot)
+                    }
+                ) {
+                    perChampBundle[playable.id] = bundleChamp
+                }
+            }
+
+            let heroSource: ModelSourceKind = {
+                if let proto = docHeroProto, proto.sourceKind.isCustomLocalModel {
+                    return proto.sourceKind
+                }
+                if let firstDocPlayable = PlayableHeroDefinition.allPlayable.compactMap({ perChampDocs[$0.id] }).first(where: { $0.sourceKind.isCustomLocalModel }) {
+                    return firstDocPlayable.sourceKind
+                }
+                if let nakrothBundle = perChampBundle["player_nakroth"], nakrothBundle.sourceKind.isCustomLocalModel {
+                    return nakrothBundle.sourceKind
+                }
+                if let firstBundlePlayable = PlayableHeroDefinition.allPlayable.compactMap({ perChampBundle[$0.id] }).first(where: { $0.sourceKind.isCustomLocalModel }) {
+                    return firstBundlePlayable.sourceKind
+                }
+                if let proto = bundleHeroProto, proto.sourceKind.isCustomLocalModel {
+                    return proto.sourceKind
+                }
+                if let docFBX = docHeroProto {
+                    return docFBX.sourceKind
+                }
+                return .proceduralFallback
+            }()
+
             Self.updateStep(&snapshot.steps, slot: .hero, phase: .completed(heroSource))
-            snapshot.progress = 0.35
+            snapshot.progress = 0.38
             snapshot.diagnostics = allDiagnostics
             progressHandler?(snapshot)
 
-            // 2. Nạp Enemy (35% -> 70%)
+            // 2. Nạp Enemy (38% -> 72%): ưu tiên Documents/<enemy>.glb > Documents/enemy.glb > Bundle/<enemy>.glb > Bundle/enemy.glb
             snapshot.currentSlot = .enemy
-            snapshot.progress = 0.42
-            snapshot.statusMessage = "Đang kiểm tra mô hình tướng địch (enemy.glb)..."
+            snapshot.progress = 0.44
+            snapshot.statusMessage = "Đang kiểm tra mô hình tướng địch (enemy.glb / grakk.glb)..."
             Self.updateStep(&snapshot.steps, slot: .enemy, phase: .scanning)
             progressHandler?(snapshot)
 
-            let enemyProto = self.loadSlotPrototypeSync(
+            let docEnemyProto = self.loadSlotPrototypeSync(
                 slot: .enemy,
+                location: .documentsOnly,
                 normalizeToHeroHeight: true,
+                championHint: "enemy",
                 diagnostics: &allDiagnostics,
                 onParsingFile: { filename in
-                    snapshot.progress = 0.55
+                    snapshot.progress = 0.52
                     snapshot.statusMessage = "Đang giải mã \(filename) và chuẩn hóa 1.80m..."
                     Self.updateStep(&snapshot.steps, slot: .enemy, phase: .parsing(filename: filename))
                     progressHandler?(snapshot)
                 }
             )
-            let enemySource = enemyProto?.sourceKind ?? .proceduralFallback
+            let bundleEnemyProto = self.loadSlotPrototypeSync(
+                slot: .enemy,
+                location: .bundleOnly,
+                normalizeToHeroHeight: true,
+                championHint: "enemy",
+                diagnostics: &allDiagnostics,
+                onParsingFile: { filename in
+                    snapshot.progress = 0.58
+                    snapshot.statusMessage = "Đang nạp tướng địch \(filename)..."
+                    Self.updateStep(&snapshot.steps, slot: .enemy, phase: .parsing(filename: filename))
+                    progressHandler?(snapshot)
+                }
+            )
+
+            for enemy in HeroSkillDefinition.allSixteen {
+                let cleanName = enemy.heroName
+                    .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+                    .lowercased()
+                    .replacingOccurrences(of: "đ", with: "d")
+                    .replacingOccurrences(of: " ", with: "_")
+                let candidateStems = Self.uniqueStems([enemy.id, cleanName])
+
+                if let docCustom = self.loadNamedCharacterPrototypeSync(
+                    stems: candidateStems,
+                    location: .documentsOnly,
+                    championHint: enemy.id,
+                    diagnostics: &allDiagnostics,
+                    onParsingFile: nil
+                ) {
+                    perChampDocs[enemy.id] = docCustom
+                }
+                if let bundleCustom = self.loadNamedCharacterPrototypeSync(
+                    stems: candidateStems,
+                    location: .bundleOnly,
+                    championHint: enemy.id,
+                    diagnostics: &allDiagnostics,
+                    onParsingFile: { filename in
+                        snapshot.progress = 0.66
+                        snapshot.statusMessage = "Đang nạp tướng địch \(filename)..."
+                        Self.updateStep(&snapshot.steps, slot: .enemy, phase: .parsing(filename: filename))
+                        progressHandler?(snapshot)
+                    }
+                ) {
+                    perChampBundle[enemy.id] = bundleCustom
+                }
+            }
+
+            let enemySource: ModelSourceKind = {
+                if let proto = docEnemyProto, proto.sourceKind.isCustomLocalModel {
+                    return proto.sourceKind
+                }
+                if let firstDocEnemy = HeroSkillDefinition.allSixteen.compactMap({ perChampDocs[$0.id] }).first(where: { $0.sourceKind.isCustomLocalModel }) {
+                    return firstDocEnemy.sourceKind
+                }
+                if let proto = bundleEnemyProto, proto.sourceKind.isCustomLocalModel {
+                    return proto.sourceKind
+                }
+                if let firstBundleEnemy = HeroSkillDefinition.allSixteen.compactMap({ perChampBundle[$0.id] }).first(where: { $0.sourceKind.isCustomLocalModel }) {
+                    return firstBundleEnemy.sourceKind
+                }
+                if let docFBX = docEnemyProto {
+                    return docFBX.sourceKind
+                }
+                return .proceduralFallback
+            }()
+
             Self.updateStep(&snapshot.steps, slot: .enemy, phase: .completed(enemySource))
-            snapshot.progress = 0.70
+            snapshot.progress = 0.72
             snapshot.diagnostics = allDiagnostics
             progressHandler?(snapshot)
 
-            // 3. Nạp Map (70% -> 100%)
+            // 3. Nạp Map & Map Props 3D CC0 (72% -> 100%)
             snapshot.currentSlot = .map
-            snapshot.progress = 0.76
-            snapshot.statusMessage = "Đang kiểm tra bản đồ Đường Giữa (map.glb)..."
+            snapshot.progress = 0.78
+            snapshot.statusMessage = "Đang kiểm tra bản đồ Đường Giữa (map.glb & kiến trúc 3D)..."
             Self.updateStep(&snapshot.steps, slot: .map, phase: .scanning)
             progressHandler?(snapshot)
 
             let mapProto = self.loadSlotPrototypeSync(
                 slot: .map,
+                location: .documentsAndBundle,
                 normalizeToHeroHeight: false,
+                championHint: nil,
                 diagnostics: &allDiagnostics,
                 onParsingFile: { filename in
-                    snapshot.progress = 0.88
+                    snapshot.progress = 0.86
                     snapshot.statusMessage = "Đang dựng cảnh quan 3D từ \(filename)..."
                     Self.updateStep(&snapshot.steps, slot: .map, phase: .parsing(filename: filename))
                     progressHandler?(snapshot)
                 }
             )
-            let mapSource = mapProto?.sourceKind ?? .proceduralFallback
-            Self.updateStep(&snapshot.steps, slot: .map, phase: .completed(mapSource))
 
-            // Quét thêm các file đặt tên riêng theo mã tướng (nếu người chơi chép nakroth.glb, grakk_hook.glb...)
-            var perChamp: [String: LoadedModelPrototype] = [:]
-            for playable in PlayableHeroDefinition.allPlayable {
-                let candidateStems = [playable.id, playable.name.lowercased()]
-                if let custom = self.loadNamedCharacterPrototypeSync(stems: candidateStems, diagnostics: &allDiagnostics) {
-                    perChamp[playable.id] = custom
+            // Nạp trước 7 kiến trúc 3D CC0 (trụ, tường, bụi cỏ, rừng thông, đá bờ sông, cờ đội) trên luồng nền
+            var preloadedProps: [String: SCNNode] = [:]
+            var missingProps: Set<String> = []
+            for stem in Self.bundledMapPropStems {
+                if let node = self.loadMapPropPrototypeUncached(stem: stem) {
+                    preloadedProps[stem] = node
+                } else {
+                    missingProps.insert(stem)
                 }
             }
-            for enemy in HeroSkillDefinition.allSixteen {
-                let cleanName = enemy.heroName
-                    .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-                    .replacingOccurrences(of: "đ", with: "d")
-                    .replacingOccurrences(of: " ", with: "_")
-                let candidateStems = [enemy.id, cleanName]
-                if let custom = self.loadNamedCharacterPrototypeSync(stems: candidateStems, diagnostics: &allDiagnostics) {
-                    perChamp[enemy.id] = custom
+
+            let mapSource: ModelSourceKind = {
+                if let proto = mapProto {
+                    return proto.sourceKind
                 }
-            }
+                if !preloadedProps.isEmpty {
+                    return .bundleLocal(filename: "prop_tower.glb")
+                }
+                return .proceduralFallback
+            }()
+            Self.updateStep(&snapshot.steps, slot: .map, phase: .completed(mapSource))
 
             let catalog = LoadedModelCatalog(
                 heroSource: heroSource,
@@ -865,10 +1031,15 @@ final class LocalModelLoader {
             )
 
             self.cacheLock.lock()
-            self.cachedHeroPrototype = heroProto
-            self.cachedEnemyPrototype = enemyProto
+            self.cachedDocumentsHeroPrototype = (docHeroProto?.sourceKind.isCustomLocalModel == true) ? docHeroProto : nil
+            self.cachedBundleHeroPrototype = (bundleHeroProto?.sourceKind.isCustomLocalModel == true) ? bundleHeroProto : nil
+            self.cachedDocumentsEnemyPrototype = (docEnemyProto?.sourceKind.isCustomLocalModel == true) ? docEnemyProto : nil
+            self.cachedBundleEnemyPrototype = (bundleEnemyProto?.sourceKind.isCustomLocalModel == true) ? bundleEnemyProto : nil
             self.cachedMapPrototype = mapProto
-            self.perChampionPrototypes = perChamp
+            self.perChampionDocumentsPrototypes = perChampDocs
+            self.perChampionBundlePrototypes = perChampBundle
+            self.mapPropPrototypes = preloadedProps
+            self.missingMapPropStems = missingProps
             self.lastCatalog = catalog
             self.cacheLock.unlock()
 
@@ -907,16 +1078,21 @@ final class LocalModelLoader {
         return makeEnemyVisualInstance(for: enemy)
     }
 
-    /// Tạo ngay thực thể 3D `1.80m` cho tướng người chơi (dùng model `.glb` đã cache hoặc model 3D tích hợp `1.80m`).
+    /// Tạo ngay thực thể 3D `1.80m` cho tướng người chơi:
+    /// Ưu tiên: `Documents/<hero>.glb` > `Documents/hero.glb` > `Bundle/<hero>.glb` > `Bundle/hero.glb` > `Bundle/nakroth.glb` > procedural fallback.
     func makeHeroVisualInstance(for hero: PlayableHeroDefinition) -> HeroVisualInstance {
         cacheLock.lock()
-        let proto = perChampionPrototypes[hero.id] ?? cachedHeroPrototype
+        let proto = perChampionDocumentsPrototypes[hero.id]
+            ?? cachedDocumentsHeroPrototype
+            ?? perChampionBundlePrototypes[hero.id]
+            ?? cachedBundleHeroPrototype
+            ?? perChampionBundlePrototypes["player_nakroth"]
         let fallbackSource = lastCatalog?.heroSource ?? .proceduralFallback
         cacheLock.unlock()
 
         if let proto, let norm = proto.normalization {
             return HeroVisualInstance(
-                clonedModelNode: proto.prototypeNode.clone(),
+                clonedModelNode: Self.cloneHierarchyWithReboundSkinners(proto.prototypeNode),
                 clips: proto.clips,
                 sourceKind: proto.sourceKind,
                 normalization: norm
@@ -942,16 +1118,20 @@ final class LocalModelLoader {
         )
     }
 
-    /// Tạo ngay thực thể 3D `1.80m` cho tướng địch tung chiêu (dùng `enemy.glb` hoặc model 3D tích hợp riêng từng vị tướng).
+    /// Tạo ngay thực thể 3D `1.80m` cho tướng địch tung chiêu:
+    /// Ưu tiên: `Documents/<enemy>.glb` > `Documents/enemy.glb` > `Bundle/<enemy>.glb` > `Bundle/enemy.glb` > procedural fallback.
     func makeEnemyVisualInstance(for enemy: HeroSkillDefinition) -> HeroVisualInstance {
         cacheLock.lock()
-        let proto = perChampionPrototypes[enemy.id] ?? cachedEnemyPrototype
+        let proto = perChampionDocumentsPrototypes[enemy.id]
+            ?? cachedDocumentsEnemyPrototype
+            ?? perChampionBundlePrototypes[enemy.id]
+            ?? cachedBundleEnemyPrototype
         let fallbackSource = lastCatalog?.enemySource ?? .proceduralFallback
         cacheLock.unlock()
 
         if let proto, let norm = proto.normalization {
             return HeroVisualInstance(
-                clonedModelNode: proto.prototypeNode.clone(),
+                clonedModelNode: Self.cloneHierarchyWithReboundSkinners(proto.prototypeNode),
                 clips: proto.clips,
                 sourceKind: proto.sourceKind,
                 normalization: norm
@@ -975,6 +1155,148 @@ final class LocalModelLoader {
             sourceKind: effectiveSource,
             normalization: norm
         )
+    }
+
+    /// Nạp (có cache prototype) một kiến trúc / vật thể bản đồ `.glb` từ `Bundle.main` (`assets/models/<stem>.glb`)
+    /// và trả về bản sao `.clone()` gọn nhẹ. Trả về `nil` an toàn nếu không tồn tại.
+    func loadMapPropNode(stem: String) -> SCNNode? {
+        cacheLock.lock()
+        if let cached = mapPropPrototypes[stem] {
+            cacheLock.unlock()
+            return cached.clone()
+        }
+        if missingMapPropStems.contains(stem) {
+            cacheLock.unlock()
+            return nil
+        }
+        cacheLock.unlock()
+
+        if let loaded = loadMapPropPrototypeUncached(stem: stem) {
+            cacheLock.lock()
+            mapPropPrototypes[stem] = loaded
+            cacheLock.unlock()
+            return loaded.clone()
+        } else {
+            cacheLock.lock()
+            missingMapPropStems.insert(stem)
+            cacheLock.unlock()
+            return nil
+        }
+    }
+
+    private func loadMapPropPrototypeUncached(stem: String) -> SCNNode? {
+        let bundleSubdirs: [String?] = ["assets/models", "Resources/assets/models", "models", nil]
+        var foundURL: URL?
+
+        if let docsDir = documentsModelsDirectoryURL {
+            let docCandidate = docsDir.appendingPathComponent("\(stem).glb")
+            if FileManager.default.fileExists(atPath: docCandidate.path) {
+                foundURL = docCandidate
+            }
+        }
+        if foundURL == nil {
+            for sub in bundleSubdirs {
+                if let url = Bundle.main.url(forResource: stem, withExtension: "glb", subdirectory: sub) {
+                    foundURL = url
+                    break
+                }
+            }
+        }
+        guard let url = foundURL else { return nil }
+
+        do {
+            let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+            let built = try GLBSceneBuilder.buildScene(from: data, debugName: "\(stem).glb")
+            guard Self.computeExactHierarchyBounds(of: built.rootNode) != nil else { return nil }
+            return built.rootNode
+        } catch {
+            print("[LocalModelLoader] Không thể đọc map prop '\(stem).glb' (\(error.localizedDescription)).")
+            return nil
+        }
+    }
+
+    // MARK: - SceneKit Skinner-Safe Cloning & Geometry Resync
+
+    /// Nhân bản toàn bộ cây `SCNNode` và tự động gắn lại mọi `SCNSkinner` (`bones` & `skeleton`) vào đúng các node xương
+    /// mới vừa nhân bản (khắc phục hoàn toàn lỗi `SCNNode.clone()` giữ con trỏ xương về prototype gốc trong SceneKit!).
+    static func cloneHierarchyWithReboundSkinners(_ prototype: SCNNode) -> SCNNode {
+        let clonedRoot = prototype.clone()
+
+        var origToClone: [ObjectIdentifier: SCNNode] = [:]
+        var cloneByName: [String: SCNNode] = [:]
+        var skinnedPairs: [(original: SCNNode, cloned: SCNNode)] = []
+
+        func indexLockstep(_ orig: SCNNode, _ clone: SCNNode) {
+            origToClone[ObjectIdentifier(orig)] = clone
+            if let name = clone.name, !name.isEmpty {
+                cloneByName[name] = clone
+            }
+            if orig.skinner != nil {
+                skinnedPairs.append((orig, clone))
+            }
+            let count = min(orig.childNodes.count, clone.childNodes.count)
+            for i in 0..<count {
+                indexLockstep(orig.childNodes[i], clone.childNodes[i])
+            }
+        }
+
+        indexLockstep(prototype, clonedRoot)
+
+        for pair in skinnedPairs {
+            guard let origSkinner = pair.original.skinner else { continue }
+            let reboundBones: [SCNNode] = origSkinner.bones.map { origBone in
+                if let direct = origToClone[ObjectIdentifier(origBone)] {
+                    return direct
+                }
+                if let bName = origBone.name, let named = cloneByName[bName] {
+                    return named
+                }
+                return origBone
+            }
+            let reboundSkeleton: SCNNode? = origSkinner.skeleton.flatMap { origSkel in
+                if let direct = origToClone[ObjectIdentifier(origSkel)] {
+                    return direct
+                }
+                if let sName = origSkel.name, let named = cloneByName[sName] {
+                    return named
+                }
+                return origSkel
+            }
+
+            let newSkinner = SCNSkinner(
+                baseGeometry: pair.cloned.geometry ?? origSkinner.baseGeometry,
+                bones: reboundBones,
+                boneInverseBindTransforms: origSkinner.boneInverseBindTransforms,
+                boneWeights: origSkinner.boneWeights,
+                boneIndices: origSkinner.boneIndices
+            )
+            newSkinner.skeleton = reboundSkeleton
+            pair.cloned.skinner = newSkinner
+        }
+
+        return clonedRoot
+    }
+
+    /// Đồng bộ lại `SCNSkinner.baseGeometry` với `node.geometry` hiện tại sau khi hệ thống ngoài (như Hit-Flash)
+    /// thay thế bản sao `SCNGeometry` / `SCNMaterial` trên cây node nhân vật.
+    static func resyncSkinnersToCurrentGeometry(in root: SCNNode) {
+        func visit(_ node: SCNNode) {
+            if let skinner = node.skinner, let currentGeo = node.geometry, skinner.baseGeometry !== currentGeo {
+                let rebound = SCNSkinner(
+                    baseGeometry: currentGeo,
+                    bones: skinner.bones,
+                    boneInverseBindTransforms: skinner.boneInverseBindTransforms,
+                    boneWeights: skinner.boneWeights,
+                    boneIndices: skinner.boneIndices
+                )
+                rebound.skeleton = skinner.skeleton
+                node.skinner = rebound
+            }
+            for child in node.childNodes {
+                visit(child)
+            }
+        }
+        visit(root)
     }
 
     /// Trả về bản sao `SCNNode` của `map.glb` nếu người chơi chép bản đồ tùy chỉnh vào `assets/models/`,
@@ -1014,7 +1336,21 @@ final class LocalModelLoader {
     ) -> CharacterNormalizationResult {
         let safeTargetHeight = (targetHeight.isFinite && targetHeight > 0.05) ? targetHeight : 1.80
 
-        guard let bounds = computeExactHierarchyBounds(of: characterNode) else {
+        let allBounds = computeExactHierarchyBounds(of: characterNode, skinnedOnly: false)
+        let skinnedBounds = computeExactHierarchyBounds(of: characterNode, skinnedOnly: true)
+
+        let chosenBounds: (min: SIMD3<Float>, max: SIMD3<Float>)? = {
+            if let sb = skinnedBounds, let ab = allBounds {
+                let sH = sb.max.y - sb.min.y
+                let aH = ab.max.y - ab.min.y
+                if sH.isFinite, aH.isFinite, sH > 1e-4, sH >= aH * 0.35 {
+                    return sb
+                }
+            }
+            return allBounds
+        }()
+
+        guard let bounds = chosenBounds else {
             return CharacterNormalizationResult(
                 rawBoundsMin: .zero,
                 rawBoundsMax: SIMD3<Float>(0, safeTargetHeight, 0),
@@ -1074,6 +1410,8 @@ final class LocalModelLoader {
         if let directGeo = characterNode.geometry {
             let meshChild = SCNNode(geometry: directGeo)
             meshChild.name = characterNode.name ?? "__direct_mesh"
+            meshChild.skinner = characterNode.skinner
+            characterNode.skinner = nil
             characterNode.geometry = nil
             wrapper.addChildNode(meshChild)
         }
@@ -1108,16 +1446,19 @@ final class LocalModelLoader {
     }
 
     /// Tính chính xác `(minVec, maxVec)` trong không gian cục bộ của `root` bằng cách nhân ma trận biến đổi 4x4
-    /// tích lũy qua từng bậc cha-con cho 8 đỉnh hộp bao của mọi `SCNGeometry`.
-    static func computeExactHierarchyBounds(of root: SCNNode) -> (min: SIMD3<Float>, max: SIMD3<Float>)? {
+    /// tích lũy qua từng bậc cha-con cho 8 đỉnh hộp bao của mọi `SCNGeometry` đang hiển thị (bỏ qua node `isHidden`).
+    static func computeExactHierarchyBounds(
+        of root: SCNNode,
+        skinnedOnly: Bool = false
+    ) -> (min: SIMD3<Float>, max: SIMD3<Float>)? {
         var globalMin = SIMD3<Float>(repeating: Float.greatestFiniteMagnitude)
         var globalMax = SIMD3<Float>(repeating: -Float.greatestFiniteMagnitude)
         var foundAnyGeometry = false
 
         func traverse(_ node: SCNNode, accumTransform: simd_float4x4) {
-            if node.name == "__ignore_bounds" { return }
+            if node.isHidden || node.name == "__ignore_bounds" { return }
 
-            if let geo = node.geometry {
+            if let geo = node.geometry, (!skinnedOnly || node.skinner != nil) {
                 let (bMin, bMax) = geo.boundingBox
                 let minV = SIMD3<Float>(bMin.x, bMin.y, bMin.z)
                 let maxV = SIMD3<Float>(bMax.x, bMax.y, bMax.z)
@@ -1157,7 +1498,13 @@ final class LocalModelLoader {
         return foundAnyGeometry ? (globalMin, globalMax) : nil
     }
 
-    // MARK: - Internal File Discovery & Format Dispatch
+    // MARK: - Internal File Discovery, KayKit Weapon Cleanup & Format Dispatch
+
+    private enum AssetSearchLocation {
+        case documentsOnly
+        case bundleOnly
+        case documentsAndBundle
+    }
 
     private struct CandidateAssetFile {
         let url: URL
@@ -1165,6 +1512,18 @@ final class LocalModelLoader {
         let isFromDocuments: Bool
 
         var filename: String { url.lastPathComponent }
+    }
+
+    private static func uniqueStems(_ raw: [String]) -> [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for s in raw where !s.isEmpty {
+            let key = s.lowercased()
+            if seen.insert(key).inserted {
+                out.append(s)
+            }
+        }
+        return out
     }
 
     private static func updateStep(
@@ -1177,41 +1536,50 @@ final class LocalModelLoader {
         }
     }
 
-    private func discoverCandidates(forStems stems: [String]) -> [CandidateAssetFile] {
+    private func discoverCandidates(
+        forStems stems: [String],
+        location: AssetSearchLocation = .documentsAndBundle
+    ) -> [CandidateAssetFile] {
         var results: [CandidateAssetFile] = []
         let fm = FileManager.default
 
         // 1. Ưu tiên thư mục Documents/assets/models/ (và thư mục gốc Documents phòng khi kéo thả qua Finder/iTunes)
-        var docSearchDirs: [URL] = []
-        if let modelsDir = documentsModelsDirectoryURL {
-            docSearchDirs.append(modelsDir)
-        }
-        if let rootDocs = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
-            docSearchDirs.append(rootDocs)
-        }
-
-        for dir in docSearchDirs {
-            guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else {
-                continue
+        if location == .documentsOnly || location == .documentsAndBundle {
+            var docSearchDirs: [URL] = []
+            if let modelsDir = documentsModelsDirectoryURL {
+                docSearchDirs.append(modelsDir)
             }
-            for stem in stems {
-                for ext in Self.supportedExtensions {
-                    let targetName = "\(stem).\(ext)".lowercased()
-                    if let matched = items.first(where: { $0.lastPathComponent.lowercased() == targetName }) {
-                        results.append(CandidateAssetFile(url: matched, ext: ext, isFromDocuments: true))
+            if let rootDocs = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
+                docSearchDirs.append(rootDocs)
+            }
+
+            for dir in docSearchDirs {
+                guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else {
+                    continue
+                }
+                for stem in stems {
+                    for ext in Self.supportedExtensions {
+                        let targetName = "\(stem).\(ext)".lowercased()
+                        if let matched = items.first(where: { $0.lastPathComponent.lowercased() == targetName }) {
+                            if !results.contains(where: { $0.url == matched }) {
+                                results.append(CandidateAssetFile(url: matched, ext: ext, isFromDocuments: true))
+                            }
+                        }
                     }
                 }
             }
         }
 
         // 2. Quét trong App Bundle (assets/models/ và root Bundle)
-        let bundleSubdirs: [String?] = ["assets/models", "Resources/assets/models", "models", nil]
-        for stem in stems {
-            for ext in Self.supportedExtensions {
-                for sub in bundleSubdirs {
-                    if let url = Bundle.main.url(forResource: stem, withExtension: ext, subdirectory: sub) {
-                        if !results.contains(where: { $0.url == url }) {
-                            results.append(CandidateAssetFile(url: url, ext: ext, isFromDocuments: false))
+        if location == .bundleOnly || location == .documentsAndBundle {
+            let bundleSubdirs: [String?] = ["assets/models", "Resources/assets/models", "models", nil]
+            for stem in stems {
+                for ext in Self.supportedExtensions {
+                    for sub in bundleSubdirs {
+                        if let url = Bundle.main.url(forResource: stem, withExtension: ext, subdirectory: sub) {
+                            if !results.contains(where: { $0.url == url }) {
+                                results.append(CandidateAssetFile(url: url, ext: ext, isFromDocuments: false))
+                            }
                         }
                     }
                 }
@@ -1223,14 +1591,17 @@ final class LocalModelLoader {
 
     private func loadSlotPrototypeSync(
         slot: ModelAssetSlot,
+        location: AssetSearchLocation = .documentsAndBundle,
         normalizeToHeroHeight: Bool,
+        championHint: String?,
         diagnostics: inout [String],
         onParsingFile: ((String) -> Void)?
     ) -> LoadedModelPrototype? {
-        let candidates = discoverCandidates(forStems: [slot.baseStem])
+        let candidates = discoverCandidates(forStems: [slot.baseStem], location: location)
         return loadFirstValidCandidate(
             candidates,
             normalizeToHeroHeight: normalizeToHeroHeight,
+            championHint: championHint,
             diagnostics: &diagnostics,
             onParsingFile: onParsingFile
         )
@@ -1238,21 +1609,118 @@ final class LocalModelLoader {
 
     private func loadNamedCharacterPrototypeSync(
         stems: [String],
-        diagnostics: inout [String]
+        location: AssetSearchLocation = .documentsAndBundle,
+        championHint: String?,
+        diagnostics: inout [String],
+        onParsingFile: ((String) -> Void)?
     ) -> LoadedModelPrototype? {
-        let candidates = discoverCandidates(forStems: stems)
+        let candidates = discoverCandidates(forStems: stems, location: location)
         guard !candidates.isEmpty else { return nil }
         return loadFirstValidCandidate(
             candidates,
             normalizeToHeroHeight: true,
+            championHint: championHint,
             diagnostics: &diagnostics,
-            onParsingFile: nil
+            onParsingFile: onParsingFile
         )
+    }
+
+    /// Ẩn các vũ khí/khiên trùng lặp trong cùng `handslot.l` / `handslot.r` của gói KayKit CC0.
+    /// Chỉ kích hoạt khi phát hiện đúng tên slot KayKit (`handslot.l` / `handslot.r`), giữ nguyên 100% mọi model Sketchfab AOV tùy chỉnh!
+    private static func applyKayKitWeaponSlotCleanupIfDetected(
+        rootNode: SCNNode,
+        nodeNamesByIndex: [Int: String],
+        championHint: String?,
+        filename: String
+    ) {
+        let handSlotEntries = nodeNamesByIndex.filter { _, name in
+            let lower = name.lowercased()
+            return lower == "handslot.l" || lower == "handslot.r"
+        }
+        guard !handSlotEntries.isEmpty else { return }
+
+        let key = (championHint ?? filename).lowercased()
+
+        // Xác định danh sách vũ khí giữ lại theo đúng bản sắc từng tướng (theo đúng tên node KayKit đã kiểm định)
+        let allowedLeft: Set<String>?
+        let allowedRight: Set<String>?
+
+        if key.contains("nakroth") {
+            allowedLeft = ["knife_offhand"]
+            allowedRight = ["knife"]
+        } else if key.contains("violet") {
+            allowedLeft = []
+            allowedRight = ["1h_crossbow"]
+        } else if key.contains("hayate") {
+            allowedLeft = ["1h_sword_offhand"]
+            allowedRight = ["1h_sword"]
+        } else if key.contains("lauriel") {
+            allowedLeft = ["spellbook_open"]
+            allowedRight = ["2h_staff"]
+        } else if key.contains("grakk") {
+            allowedLeft = []
+            allowedRight = ["2h_axe"]
+        } else if key.contains("enemy") {
+            allowedLeft = []
+            allowedRight = ["2h_staff", "1h_wand", "skeleton_staff"]
+        } else {
+            allowedLeft = nil
+            allowedRight = nil
+        }
+
+        for (slotIdx, slotName) in handSlotEntries {
+            guard let slotNode = rootNode.childNode(withName: "__gltf_n\(slotIdx)", recursively: true) else {
+                continue
+            }
+            let children = slotNode.childNodes
+            guard !children.isEmpty else { continue }
+
+            let isLeft = (slotName.lowercased() == "handslot.l")
+            let allowedSet = isLeft ? allowedLeft : allowedRight
+
+            if let allowed = allowedSet {
+                // Chỉ ẩn các vũ khí không thuộc bộ trang bị đã chọn (nếu bộ chọn không có trong model thì giữ lại duy nhất món đầu tiên để không bị trống bất ngờ khi có đồ)
+                var matchedAny = false
+                if !allowed.isEmpty {
+                    for child in children {
+                        if let origName = originalName(forGltfNode: child, in: nodeNamesByIndex),
+                           allowed.contains(origName.lowercased()) {
+                            matchedAny = true
+                            break
+                        }
+                    }
+                }
+                for (cIdx, child) in children.enumerated() {
+                    let origLower = originalName(forGltfNode: child, in: nodeNamesByIndex)?.lowercased() ?? ""
+                    if allowed.isEmpty {
+                        child.isHidden = true
+                    } else if matchedAny {
+                        child.isHidden = !allowed.contains(origLower)
+                    } else {
+                        child.isHidden = (cIdx > 0)
+                    }
+                }
+            } else if children.count > 1 {
+                // Model KayKit tùy chỉnh khác: chỉ giữ lại vũ khí đầu tiên trong mỗi tay để tránh chồng lấp nhiều vũ khí
+                for (cIdx, child) in children.enumerated() where cIdx > 0 {
+                    child.isHidden = true
+                }
+            }
+        }
+    }
+
+    private static func originalName(forGltfNode node: SCNNode, in map: [Int: String]) -> String? {
+        guard let name = node.name, name.hasPrefix("__gltf_n") else { return nil }
+        let suffix = name.dropFirst("__gltf_n".count)
+        let digits = suffix.prefix(while: { $0.isNumber })
+        guard let idx = Int(digits) else { return nil }
+        return map[idx]
     }
 
     private func loadFirstValidCandidate(
         _ candidates: [CandidateAssetFile],
         normalizeToHeroHeight: Bool,
+        championHint: String?,
         diagnostics: inout [String],
         onParsingFile: ((String) -> Void)?
     ) -> LoadedModelPrototype? {
@@ -1270,16 +1738,35 @@ final class LocalModelLoader {
             onParsingFile?(candidate.filename)
 
             do {
-                let parsed: (rootNode: SCNNode, clips: [ExtractedAnimationClip])
+                let rootNode: SCNNode
+                let clips: [ExtractedAnimationClip]
+                let nodeNamesByIndex: [Int: String]
+
                 if candidate.ext == "glb" {
                     let data = try Data(contentsOf: candidate.url, options: [.mappedIfSafe])
-                    parsed = try GLBSceneBuilder.buildScene(from: data, debugName: candidate.filename)
+                    let built = try GLBSceneBuilder.buildScene(from: data, debugName: candidate.filename)
+                    rootNode = built.rootNode
+                    clips = built.clips
+                    nodeNamesByIndex = built.nodeNamesByIndex
                 } else {
-                    parsed = try Self.loadAppleNativeScene(from: candidate.url)
+                    let native = try Self.loadAppleNativeScene(from: candidate.url)
+                    rootNode = native.rootNode
+                    clips = native.clips
+                    nodeNamesByIndex = [:]
+                }
+
+                // Ẩn vũ khí trùng lặp trên các model KayKit TRƯỚC khi đo hộp bao chuẩn hóa 1.80m
+                if normalizeToHeroHeight && !nodeNamesByIndex.isEmpty {
+                    Self.applyKayKitWeaponSlotCleanupIfDetected(
+                        rootNode: rootNode,
+                        nodeNamesByIndex: nodeNamesByIndex,
+                        championHint: championHint,
+                        filename: candidate.filename
+                    )
                 }
 
                 // Kiểm tra model thực sự có ít nhất 1 hình học hợp lệ
-                guard Self.computeExactHierarchyBounds(of: parsed.rootNode) != nil else {
+                guard Self.computeExactHierarchyBounds(of: rootNode) != nil else {
                     let msg = "[LocalModelLoader] File '\(candidate.filename)' không chứa lưới đa giác 3D hợp lệ. Đang dùng model dự phòng."
                     print(msg)
                     diagnostics.append(msg)
@@ -1289,7 +1776,7 @@ final class LocalModelLoader {
                 let norm: CharacterNormalizationResult?
                 if normalizeToHeroHeight {
                     let res = Self.normalizeCharacterNode(
-                        parsed.rootNode,
+                        rootNode,
                         targetHeight: Self.standardCharacterHeightMeters
                     )
                     norm = res
@@ -1298,7 +1785,7 @@ final class LocalModelLoader {
                         candidate.filename,
                         res.rawHeightMeters,
                         res.appliedUniformScale,
-                        parsed.clips.count
+                        clips.count
                     )
                     print(okMsg)
                 } else {
@@ -1311,8 +1798,8 @@ final class LocalModelLoader {
                     : .bundleLocal(filename: candidate.filename)
 
                 return LoadedModelPrototype(
-                    prototypeNode: parsed.rootNode,
-                    clips: parsed.clips,
+                    prototypeNode: rootNode,
+                    clips: clips,
                     sourceKind: source,
                     normalization: norm
                 )
@@ -1358,7 +1845,7 @@ final class LocalModelLoader {
         var nodeCounter = 0
 
         for child in scene.rootNode.childNodes {
-            let cloned = child.clone()
+            let cloned = Self.cloneHierarchyWithReboundSkinners(child)
             container.addChildNode(cloned)
         }
 
@@ -1451,6 +1938,13 @@ enum GLBSceneBuilder {
     private static let binChunkType: UInt32 = 0x004E_4942  // "BIN\0"
     private static let maxAllowedVertexCount: Int = 1_500_000
 
+    enum AnimationRole {
+        case idle
+        case run
+        case hit
+        case dash
+    }
+
     // MARK: - glTF 2.0 JSON Schema
 
     private struct GLTFDocument: Decodable {
@@ -1458,6 +1952,7 @@ enum GLBSceneBuilder {
         let scenes: [GLTFScene]?
         let nodes: [GLTFNode]?
         let meshes: [GLTFMesh]?
+        let skins: [GLTFSkin]?
         let accessors: [GLTFAccessor]?
         let bufferViews: [GLTFBufferView]?
         let buffers: [GLTFBuffer]?
@@ -1476,11 +1971,19 @@ enum GLBSceneBuilder {
     private struct GLTFNode: Decodable {
         let name: String?
         let mesh: Int?
+        let skin: Int?
         let children: [Int]?
         let translation: [Float]?
         let rotation: [Float]?
         let scale: [Float]?
         let matrix: [Float]?
+    }
+
+    private struct GLTFSkin: Decodable {
+        let name: String?
+        let inverseBindMatrices: Int?
+        let skeleton: Int?
+        let joints: [Int]
     }
 
     private struct GLTFMesh: Decodable {
@@ -1619,9 +2122,25 @@ enum GLBSceneBuilder {
         }
     }
 
+    private struct BuiltPrimitive {
+        let geometry: SCNGeometry
+        let jointIndices: [UInt16]?
+        let boneWeightsSource: SCNGeometrySource?
+        let vertexCount: Int
+    }
+
+    private struct PendingSkinnedAttachment {
+        let targetNode: SCNNode
+        let primitive: BuiltPrimitive
+        let skinIndex: Int
+    }
+
     // MARK: - Public Entry Point
 
-    static func buildScene(from glbData: Data, debugName: String = "model.glb") throws -> (rootNode: SCNNode, clips: [ExtractedAnimationClip]) {
+    static func buildScene(
+        from glbData: Data,
+        debugName: String = "model.glb"
+    ) throws -> (rootNode: SCNNode, clips: [ExtractedAnimationClip], nodeNamesByIndex: [Int: String]) {
         guard glbData.count >= 20 else {
             throw GLBParseError.fileTooSmall(glbData.count)
         }
@@ -1691,10 +2210,10 @@ enum GLBSceneBuilder {
         let decodedImages = decodeEmbeddedImages(doc: doc, buffers: resolvedBuffers)
         let builtMaterials = buildMaterials(doc: doc, images: decodedImages)
 
-        // 4. Dựng danh sách hình học theo từng mesh
-        let builtMeshGeometries = buildAllMeshes(doc: doc, buffers: resolvedBuffers, materials: builtMaterials)
+        // 4. Dựng danh sách hình học + dữ liệu xương JOINTS_0 / WEIGHTS_0 theo từng mesh
+        let builtMeshPrimitives = buildAllMeshes(doc: doc, buffers: resolvedBuffers, materials: builtMaterials)
 
-        // 5. Dựng cây phân cấp SCNNode từ scene mặc định
+        // 5. Dựng cây phân cấp SCNNode từ scene mặc định (bảo toàn tên gốc trong nodeNamesByIndex)
         let rootContainer = SCNNode()
         rootContainer.name = debugName
 
@@ -1718,6 +2237,9 @@ enum GLBSceneBuilder {
         }()
 
         var visitedNodes = Set<Int>()
+        var nodeByIndex: [Int: SCNNode] = [:]
+        var nodeNamesByIndex: [Int: String] = [:]
+        var pendingSkinAttachments: [PendingSkinnedAttachment] = []
         var totalAttachedGeometries = 0
 
         func buildNodeRecursive(index: Int) -> SCNNode? {
@@ -1728,8 +2250,12 @@ enum GLBSceneBuilder {
             let gNode = nodes[index]
 
             let scnNode = SCNNode()
-            // Đặt tên ổn định `__gltf_n<index>` để bộ điều khiển hoạt ảnh định vị chính xác node xương khi nhân bản!
+            // Đặt tên ổn định `__gltf_n<index>` để bộ điều khiển hoạt ảnh & SCNSkinner định vị chính xác node xương khi nhân bản!
             scnNode.name = "__gltf_n\(index)"
+            nodeByIndex[index] = scnNode
+            if let rawName = gNode.name, !rawName.isEmpty {
+                nodeNamesByIndex[index] = rawName
+            }
 
             // Áp dụng biến đổi cục bộ (Matrix 4x4 cột-chính hoặc TRS)
             if let m = gNode.matrix, m.count == 16, m.allSatisfy({ $0.isFinite }) {
@@ -1757,20 +2283,31 @@ enum GLBSceneBuilder {
                 }
             }
 
-            // Gắn các primitive hình học của mesh
+            // Gắn các primitive hình học của mesh (hỗ trợ cả single-primitive và multi-primitive skinned mesh)
             if let meshIdx = gNode.mesh,
                meshIdx >= 0,
-               meshIdx < builtMeshGeometries.count {
-                let primitives = builtMeshGeometries[meshIdx]
+               meshIdx < builtMeshPrimitives.count {
+                let primitives = builtMeshPrimitives[meshIdx]
                 if primitives.count == 1 {
-                    scnNode.geometry = primitives[0]
+                    let prim = primitives[0]
+                    scnNode.geometry = prim.geometry
                     totalAttachedGeometries += 1
+                    if let skinIdx = gNode.skin, prim.jointIndices != nil, prim.boneWeightsSource != nil {
+                        pendingSkinAttachments.append(
+                            PendingSkinnedAttachment(targetNode: scnNode, primitive: prim, skinIndex: skinIdx)
+                        )
+                    }
                 } else if primitives.count > 1 {
-                    for (pIdx, geo) in primitives.enumerated() {
-                        let primChild = SCNNode(geometry: geo)
+                    for (pIdx, prim) in primitives.enumerated() {
+                        let primChild = SCNNode(geometry: prim.geometry)
                         primChild.name = "__gltf_n\(index)_prim\(pIdx)"
                         scnNode.addChildNode(primChild)
                         totalAttachedGeometries += 1
+                        if let skinIdx = gNode.skin, prim.jointIndices != nil, prim.boneWeightsSource != nil {
+                            pendingSkinAttachments.append(
+                                PendingSkinnedAttachment(targetNode: primChild, primitive: prim, skinIndex: skinIdx)
+                            )
+                        }
                     }
                 }
             }
@@ -1793,11 +2330,27 @@ enum GLBSceneBuilder {
             }
         }
 
+        // Đảm bảo mọi node xương trong `skins` đều tồn tại trong cây `SCNNode` (kể cả khi glTF khai báo joint ngoài `scenes.nodes`)
+        if let skins = doc.skins {
+            for skinDef in skins {
+                for jointIdx in skinDef.joints where nodeByIndex[jointIdx] == nil {
+                    if let orphanJoint = buildNodeRecursive(index: jointIdx) {
+                        rootContainer.addChildNode(orphanJoint)
+                    }
+                }
+                if let skelIdx = skinDef.skeleton, nodeByIndex[skelIdx] == nil {
+                    if let orphanSkel = buildNodeRecursive(index: skelIdx) {
+                        rootContainer.addChildNode(orphanSkel)
+                    }
+                }
+            }
+        }
+
         // Trường hợp hiếm: file .glb chỉ khai báo meshes mà không có nodes
         if totalAttachedGeometries == 0 {
-            for (mIdx, prims) in builtMeshGeometries.enumerated() {
-                for (pIdx, geo) in prims.enumerated() {
-                    let fallbackMeshNode = SCNNode(geometry: geo)
+            for (mIdx, prims) in builtMeshPrimitives.enumerated() {
+                for (pIdx, prim) in prims.enumerated() {
+                    let fallbackMeshNode = SCNNode(geometry: prim.geometry)
                     fallbackMeshNode.name = "__gltf_mesh\(mIdx)_p\(pIdx)"
                     rootContainer.addChildNode(fallbackMeshNode)
                     totalAttachedGeometries += 1
@@ -1809,9 +2362,159 @@ enum GLBSceneBuilder {
             throw GLBParseError.noValidGeometry
         }
 
-        // 6. Giải mã các clip hoạt ảnh biến đổi node (`animations` -> `CAKeyframeAnimation`)
+        // 6. Gắn đầy đủ `SCNSkinner` cho mọi mesh có `skin` sau khi toàn bộ cây xương đã được dựng xong
+        if !pendingSkinAttachments.isEmpty, let skins = doc.skins, !skins.isEmpty {
+            attachSkinners(
+                attachments: pendingSkinAttachments,
+                skins: skins,
+                nodeByIndex: nodeByIndex,
+                rootContainer: rootContainer,
+                doc: doc,
+                buffers: resolvedBuffers
+            )
+        }
+
+        // 7. Giải mã nhanh & chuẩn xác các clip hoạt ảnh biến đổi xương/node (`animations` -> `CAKeyframeAnimation`)
         let extractedClips = extractAnimations(doc: doc, buffers: resolvedBuffers)
-        return (rootContainer, extractedClips)
+        return (rootContainer, extractedClips, nodeNamesByIndex)
+    }
+
+    // MARK: - glTF 2.0 Skeletal Skinning (SCNSkinner Attachment)
+
+    private static func attachSkinners(
+        attachments: [PendingSkinnedAttachment],
+        skins: [GLTFSkin],
+        nodeByIndex: [Int: SCNNode],
+        rootContainer: SCNNode,
+        doc: GLTFDocument,
+        buffers: [Data]
+    ) {
+        struct PreparedSkin {
+            let jointNodes: [SCNNode]
+            let ibmValues: [NSValue]
+            let skeletonRoot: SCNNode
+        }
+
+        var preparedBySkinIndex: [Int: PreparedSkin] = [:]
+
+        for (skinIdx, skinDef) in skins.enumerated() {
+            var jointNodes: [SCNNode] = []
+            jointNodes.reserveCapacity(skinDef.joints.count)
+            for jIdx in skinDef.joints {
+                if let jNode = nodeByIndex[jIdx] {
+                    jointNodes.append(jNode)
+                }
+            }
+            guard !jointNodes.isEmpty, jointNodes.count == skinDef.joints.count else { continue }
+
+            // Giải mã inverseBindMatrices (MAT4, 16 float cột-chính -> SCNMatrix4(simd_float4x4(...)))
+            let ibmFloats: [Float]? = {
+                guard let ibmAcc = skinDef.inverseBindMatrices else { return nil }
+                return readFloatAccessor(index: ibmAcc, expectedComponents: 16, doc: doc, buffers: buffers)
+            }()
+
+            var ibmValues: [NSValue] = []
+            ibmValues.reserveCapacity(jointNodes.count)
+            for j in 0..<jointNodes.count {
+                if let floats = ibmFloats, floats.count >= (j + 1) * 16 {
+                    let b = j * 16
+                    let mat = simd_float4x4(
+                        SIMD4<Float>(floats[b + 0],  floats[b + 1],  floats[b + 2],  floats[b + 3]),
+                        SIMD4<Float>(floats[b + 4],  floats[b + 5],  floats[b + 6],  floats[b + 7]),
+                        SIMD4<Float>(floats[b + 8],  floats[b + 9],  floats[b + 10], floats[b + 11]),
+                        SIMD4<Float>(floats[b + 12], floats[b + 13], floats[b + 14], floats[b + 15])
+                    )
+                    ibmValues.append(NSValue(scnMatrix4: SCNMatrix4(mat)))
+                } else {
+                    ibmValues.append(NSValue(scnMatrix4: SCNMatrix4Identity))
+                }
+            }
+
+            let skeletonRoot: SCNNode
+            if let skelIdx = skinDef.skeleton, let explicitSkel = nodeByIndex[skelIdx] {
+                skeletonRoot = explicitSkel
+            } else {
+                skeletonRoot = resolveSkeletonRootNode(for: jointNodes, fallbackRoot: rootContainer)
+            }
+
+            preparedBySkinIndex[skinIdx] = PreparedSkin(
+                jointNodes: jointNodes,
+                ibmValues: ibmValues,
+                skeletonRoot: skeletonRoot
+            )
+        }
+
+        for attachment in attachments {
+            guard let skinData = preparedBySkinIndex[attachment.skinIndex],
+                  let rawJointIndices = attachment.primitive.jointIndices,
+                  let weightsSource = attachment.primitive.boneWeightsSource else {
+                continue
+            }
+
+            let maxValidJoint = UInt16(max(0, skinData.jointNodes.count - 1))
+            let clampedIndices: [UInt16] = rawJointIndices.map { min($0, maxValidJoint) }
+            let indexData = clampedIndices.withUnsafeBufferPointer { Data(buffer: $0) }
+            let indicesSource = SCNGeometrySource(
+                data: indexData,
+                semantic: .boneIndices,
+                vectorCount: attachment.primitive.vertexCount,
+                usesFloatComponents: false,
+                componentsPerVector: 4,
+                bytesPerComponent: MemoryLayout<UInt16>.size,
+                dataOffset: 0,
+                dataStride: MemoryLayout<UInt16>.size * 4
+            )
+
+            let skinner = SCNSkinner(
+                baseGeometry: attachment.primitive.geometry,
+                bones: skinData.jointNodes,
+                boneInverseBindTransforms: skinData.ibmValues,
+                boneWeights: weightsSource,
+                boneIndices: indicesSource
+            )
+            skinner.skeleton = skinData.skeletonRoot
+            attachment.targetNode.skinner = skinner
+        }
+    }
+
+    private static func resolveSkeletonRootNode(for jointNodes: [SCNNode], fallbackRoot: SCNNode) -> SCNNode {
+        guard let first = jointNodes.first else { return fallbackRoot }
+
+        func ancestorChain(of node: SCNNode) -> [SCNNode] {
+            var chain: [SCNNode] = []
+            var cur: SCNNode? = node
+            while let n = cur {
+                chain.append(n)
+                if n === fallbackRoot { break }
+                cur = n.parent
+            }
+            return chain.reversed()
+        }
+
+        var common = ancestorChain(of: first)
+        for joint in jointNodes.dropFirst() {
+            let chain = ancestorChain(of: joint)
+            var matchLen = 0
+            let limit = min(common.count, chain.count)
+            while matchLen < limit && common[matchLen] === chain[matchLen] {
+                matchLen += 1
+            }
+            if matchLen == 0 {
+                return first.parent ?? fallbackRoot
+            }
+            common = Array(common.prefix(matchLen))
+        }
+
+        guard let lca = common.last else { return first.parent ?? fallbackRoot }
+        let jointIDs = Set(jointNodes.map { ObjectIdentifier($0) })
+        // Nếu nút tổ tiên chung thấp nhất chính là một xương (ví dụ `root` của KayKit),
+        // chọn nút cha trực tiếp của nó (`Rig`) nếu nút cha đó nằm bên trong `fallbackRoot` để cả lưới da và bộ xương dùng chung không gian tọa độ.
+        if jointIDs.contains(ObjectIdentifier(lca)),
+           let parent = lca.parent,
+           parent !== fallbackRoot {
+            return parent
+        }
+        return lca
     }
 
     // MARK: - Buffers, Images & Materials Reconstruction
@@ -1984,7 +2687,7 @@ enum GLBSceneBuilder {
         doc: GLTFDocument,
         buffers: [Data],
         materials: [SCNMaterial]
-    ) -> [[SCNGeometry]] {
+    ) -> [[BuiltPrimitive]] {
         guard let meshes = doc.meshes, !meshes.isEmpty else { return [] }
         let defaultMat = makeDefaultFallbackMaterial()
 
@@ -2008,7 +2711,7 @@ enum GLBSceneBuilder {
         buffers: [Data],
         materials: [SCNMaterial],
         defaultMaterial: SCNMaterial
-    ) -> SCNGeometry? {
+    ) -> BuiltPrimitive? {
         guard let posAccIndex = prim.attributes["POSITION"],
               let positions = readFloatAccessor(
                 index: posAccIndex,
@@ -2205,7 +2908,70 @@ enum GLBSceneBuilder {
         } else {
             geometry.materials = [defaultMaterial]
         }
-        return geometry
+
+        // Giải mã tùy chọn JOINTS_0 (UNSIGNED_BYTE / UNSIGNED_SHORT, VEC4 -> UInt16) và WEIGHTS_0 (VEC4 -> Float chuẩn hóa tổng 1.0)
+        var parsedJointIndices: [UInt16]? = nil
+        var boneWeightsSource: SCNGeometrySource? = nil
+
+        if let jointsAcc = prim.attributes["JOINTS_0"],
+           let weightsAcc = prim.attributes["WEIGHTS_0"],
+           var rawJoints = readJointIndicesAccessor(index: jointsAcc, doc: doc, buffers: buffers),
+           let rawWeights = readFloatAccessor(
+                index: weightsAcc,
+                expectedComponents: 4,
+                doc: doc,
+                buffers: buffers,
+                treatIntAsNormalized: true
+           ),
+           rawJoints.count == vertexCount * 4,
+           rawWeights.count == vertexCount * 4 {
+            var normalizedWeights = [Float](repeating: 0.0, count: vertexCount * 4)
+            for v in 0..<vertexCount {
+                let b = v * 4
+                let w0 = max(0.0, rawWeights[b].isFinite ? rawWeights[b] : 0.0)
+                let w1 = max(0.0, rawWeights[b + 1].isFinite ? rawWeights[b + 1] : 0.0)
+                let w2 = max(0.0, rawWeights[b + 2].isFinite ? rawWeights[b + 2] : 0.0)
+                let w3 = max(0.0, rawWeights[b + 3].isFinite ? rawWeights[b + 3] : 0.0)
+                let sum = w0 + w1 + w2 + w3
+                if sum > 1e-6 {
+                    let inv = 1.0 / sum
+                    normalizedWeights[b]     = w0 * inv
+                    normalizedWeights[b + 1] = w1 * inv
+                    normalizedWeights[b + 2] = w2 * inv
+                    normalizedWeights[b + 3] = w3 * inv
+                } else {
+                    // Bảo vệ chống trọng số 0: mặc định bám 100% vào xương gốc 0
+                    normalizedWeights[b]     = 1.0
+                    normalizedWeights[b + 1] = 0.0
+                    normalizedWeights[b + 2] = 0.0
+                    normalizedWeights[b + 3] = 0.0
+                    rawJoints[b]     = 0
+                    rawJoints[b + 1] = 0
+                    rawJoints[b + 2] = 0
+                    rawJoints[b + 3] = 0
+                }
+            }
+
+            let weightData = normalizedWeights.withUnsafeBufferPointer { Data(buffer: $0) }
+            boneWeightsSource = SCNGeometrySource(
+                data: weightData,
+                semantic: .boneWeights,
+                vectorCount: vertexCount,
+                usesFloatComponents: true,
+                componentsPerVector: 4,
+                bytesPerComponent: MemoryLayout<Float>.size,
+                dataOffset: 0,
+                dataStride: MemoryLayout<Float>.size * 4
+            )
+            parsedJointIndices = rawJoints
+        }
+
+        return BuiltPrimitive(
+            geometry: geometry,
+            jointIndices: parsedJointIndices,
+            boneWeightsSource: boneWeightsSource,
+            vertexCount: vertexCount
+        )
     }
 
     private static func computeSmoothVertexNormals(
@@ -2270,7 +3036,8 @@ enum GLBSceneBuilder {
         index: Int,
         expectedComponents: Int,
         doc: GLTFDocument,
-        buffers: [Data]
+        buffers: [Data],
+        treatIntAsNormalized: Bool = false
     ) -> [Float]? {
         guard let accessors = doc.accessors,
               index >= 0, index < accessors.count else { return nil }
@@ -2311,7 +3078,7 @@ enum GLBSceneBuilder {
         }
 
         let baseStart = bvOffset + accOffset
-        let isNormalized = acc.normalized ?? false
+        let isNormalized = (acc.normalized ?? false) || treatIntAsNormalized
 
         return buffer.withUnsafeBytes { rawBuf -> [Float]? in
             let reader = SafeBinaryView(base: rawBuf)
@@ -2418,13 +3185,164 @@ enum GLBSceneBuilder {
         }
     }
 
-    // MARK: - glTF Node Transform Animation Extraction
+    /// Giải mã `JOINTS_0` (VEC4 với `UNSIGNED_BYTE` 5121 hoặc `UNSIGNED_SHORT` 5123) sang `[UInt16]` phẳng.
+    private static func readJointIndicesAccessor(
+        index: Int,
+        doc: GLTFDocument,
+        buffers: [Data]
+    ) -> [UInt16]? {
+        guard let accessors = doc.accessors,
+              index >= 0, index < accessors.count else { return nil }
+        let acc = accessors[index]
+        guard acc.type == "VEC4",
+              acc.count > 0, acc.count <= maxAllowedVertexCount,
+              (acc.componentType == 5121 || acc.componentType == 5123),
+              let compBytes = byteSize(for: acc.componentType),
+              let bvIdx = acc.bufferView,
+              let views = doc.bufferViews,
+              bvIdx >= 0, bvIdx < views.count else {
+            return nil
+        }
+
+        let bv = views[bvIdx]
+        guard bv.buffer >= 0, bv.buffer < buffers.count else { return nil }
+        let buffer = buffers[bv.buffer]
+
+        let bvOffset = bv.byteOffset ?? 0
+        let accOffset = acc.byteOffset ?? 0
+        let elemSize = 4 * compBytes
+        let stride = bv.byteStride ?? elemSize
+
+        guard bvOffset >= 0, accOffset >= 0, bv.byteLength >= elemSize,
+              stride >= elemSize,
+              bvOffset <= buffer.count - bv.byteLength else {
+            return nil
+        }
+
+        let lastRel = (acc.count - 1) * stride + accOffset
+        guard lastRel >= 0, lastRel <= bv.byteLength - elemSize else { return nil }
+        let baseStart = bvOffset + accOffset
+
+        return buffer.withUnsafeBytes { rawBuf -> [UInt16]? in
+            let reader = SafeBinaryView(base: rawBuf)
+            var out: [UInt16] = []
+            out.reserveCapacity(acc.count * 4)
+
+            for i in 0..<acc.count {
+                let itemOff = baseStart + i * stride
+                for c in 0..<4 {
+                    let cOff = itemOff + c * compBytes
+                    if acc.componentType == 5121 {
+                        guard let v = reader.readUInt8(at: cOff) else { return nil }
+                        out.append(UInt16(v))
+                    } else {
+                        guard let v = reader.readUInt16LE(at: cOff) else { return nil }
+                        out.append(v)
+                    }
+                }
+            }
+            return out
+        }
+    }
+
+    // MARK: - Fast & Accurate Animation Clip Role Selection & Extraction
+
+    /// Chấm điểm ưu tiên để chọn đúng clip hoạt ảnh chuẩn MOBA từ danh sách có thể chứa tới 76–95 clip (KayKit):
+    /// ưu tiên tên chính xác (`"Idle"`/`"Unarmed_Idle"`, `"Running_A"`/`"Run"`, `"Hit_A"`/`"Hit"`, `"Dodge_Forward"`/`"Dash"`)
+    /// và tránh chọn nhầm biến thể (`"2H_Melee_Idle"`, `"Running_Strafe_Left"`, `"Block_Hit"`, `"Dodge_Backward"`, `"Sit_Chair_Idle"`).
+    static func bestAnimationIndex(for role: AnimationRole, among names: [String]) -> Int? {
+        guard !names.isEmpty else { return nil }
+
+        let exactOrder: [String]
+        let positiveKeywords: [String]
+        let penaltyKeywords: [String]
+
+        switch role {
+        case .idle:
+            exactOrder = ["idle", "unarmed_idle", "idle_combat", "idle_a", "idle_b", "stand", "standing_idle"]
+            positiveKeywords = ["idle", "stand", "wait", "breath", "rest"]
+            penaltyKeywords = ["sit", "lie", "sleep", "jump", "death", "dead", "2h_melee", "block", "sneak", "crouch", "crawl", "swim", "aim", "carry"]
+        case .run:
+            exactOrder = ["running_a", "run", "running", "run_forward", "running_b", "sprint", "walking_a", "walk", "walking"]
+            positiveKeywords = ["run", "sprint", "jog", "walk", "move", "locomot"]
+            penaltyKeywords = ["strafe", "backward", "backwards", "left", "right", "sneak", "crouch", "carry", "holding", "death"]
+        case .hit:
+            exactOrder = ["hit_a", "hit", "hit_b", "hurt", "damage", "flinch", "impact", "react"]
+            positiveKeywords = ["hit", "hurt", "damage", "flinch", "impact", "react"]
+            penaltyKeywords = ["block", "parry", "shield", "attack", "death", "die", "chop", "slice"]
+        case .dash:
+            exactOrder = ["dodge_forward", "dash", "dash_forward", "roll", "slide", "dodge", "lunge"]
+            positiveKeywords = ["dodge_forward", "dash", "dodge", "roll", "slide", "lunge"]
+            penaltyKeywords = ["backward", "backwards", "left", "right", "death"]
+        }
+
+        var bestIdx: Int? = nil
+        var bestScore = Int.min
+
+        for (idx, rawName) in names.enumerated() {
+            let lower = rawName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !lower.isEmpty else { continue }
+
+            var score: Int? = nil
+
+            if let exactPos = exactOrder.firstIndex(of: lower) {
+                score = 1000 - exactPos * 10
+            } else {
+                for (kwPos, kw) in positiveKeywords.enumerated() {
+                    if lower.contains(kw) {
+                        var s = 400 - kwPos * 20 - min(lower.count, 40)
+                        for pen in penaltyKeywords where lower.contains(pen) {
+                            s -= 260
+                        }
+                        score = s
+                        break
+                    }
+                }
+            }
+
+            if let s = score, s > bestScore {
+                bestScore = s
+                bestIdx = idx
+            }
+        }
+
+        return bestIdx
+    }
+
+    private static func selectAnimationIndicesToDecode(from gltfAnims: [GLTFAnimation]) -> [Int] {
+        guard !gltfAnims.isEmpty else { return [] }
+        // Nếu file .glb chỉ có <= 6 clip (như model Sketchfab thông thường), giải mã hết rất nhanh
+        if gltfAnims.count <= 6 {
+            return Array(gltfAnims.indices)
+        }
+
+        let names: [String] = gltfAnims.enumerated().map { idx, anim in
+            if let n = anim.name, !n.isEmpty { return n }
+            return "clip_\(idx)"
+        }
+
+        var chosen: [Int] = []
+        let roles: [AnimationRole] = [.idle, .run, .hit, .dash]
+        for role in roles {
+            if let idx = bestAnimationIndex(for: role, among: names), !chosen.contains(idx) {
+                chosen.append(idx)
+            }
+        }
+
+        if chosen.isEmpty {
+            chosen.append(0)
+        }
+        return chosen
+    }
 
     private static func extractAnimations(doc: GLTFDocument, buffers: [Data]) -> [ExtractedAnimationClip] {
         guard let gltfAnims = doc.animations, !gltfAnims.isEmpty else { return [] }
+        let selectedIndices = selectAnimationIndicesToDecode(from: gltfAnims)
         var clips: [ExtractedAnimationClip] = []
+        clips.reserveCapacity(selectedIndices.count)
 
-        for (animIdx, gAnim) in gltfAnims.enumerated() {
+        for animIdx in selectedIndices {
+            let gAnim = gltfAnims[animIdx]
             guard let channels = gAnim.channels,
                   let samplers = gAnim.samplers,
                   !channels.isEmpty, !samplers.isEmpty else { continue }

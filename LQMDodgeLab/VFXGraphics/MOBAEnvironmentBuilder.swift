@@ -116,6 +116,7 @@ final class MOBAEnvironmentBuilder {
         buildSculptedSideStoneWalls(in: terrainRoot, oledPureDark: oledPureDark)
         buildMidLaneTier1Towers(in: terrainRoot)
         buildFourRiverGrassBrushes(in: terrainRoot)
+        buildOuterJungleForestAndCliffs(in: terrainRoot)
 
         return envRoot
     }
@@ -159,29 +160,38 @@ final class MOBAEnvironmentBuilder {
             waterMat.diffuse.contentsTransform = SCNMatrix4MakeTranslation(tx, ty, 0)
         }
 
-        guard let heroPos = heroWorldXZ else { return }
         let stealthThresholdSq = (Self.brushRadius + 0.24) * (Self.brushRadius + 0.24)
         var insideAnyBrush = false
 
         for idx in brushClusterNodes.indices {
             let entry = brushClusterNodes[idx]
-            let distSq = CollisionMath.distanceSquared(heroPos, entry.centerXZ)
-            let isInside = distSq <= stealthThresholdSq
+            let isInside: Bool
+            if let heroPos = heroWorldXZ {
+                let distSq = CollisionMath.distanceSquared(heroPos, entry.centerXZ)
+                isInside = distSq <= stealthThresholdSq
+            } else {
+                isInside = false
+            }
+
             if isInside {
                 insideAnyBrush = true
                 let sway = sin(riverScrollOffset * 42.0) * 0.065
                 entry.node.eulerAngles.z = sway
                 entry.node.eulerAngles.x = cos(riverScrollOffset * 34.0) * 0.045
                 brushClusterNodes[idx].isRustling = true
-            } else if entry.isRustling {
-                entry.node.eulerAngles.z = 0
-                entry.node.eulerAngles.x = 0
-                brushClusterNodes[idx].isRustling = false
+            } else {
+                // Nhịp gió nhẹ liên tục trên tán cỏ 3D (0 cấp phát RAM)
+                let phase = riverScrollOffset * 9.5 + Float(idx) * 1.45
+                entry.node.eulerAngles.z = sin(phase) * 0.022
+                entry.node.eulerAngles.x = cos(phase * 0.8) * 0.014
+                if entry.isRustling {
+                    brushClusterNodes[idx].isRustling = false
+                }
             }
         }
 
         // Hiệu ứng tàng hình bán trong suốt đặc trưng của Liên Quân khi đứng trong bụi cỏ ven sông
-        if let heroNode = heroVisualNode {
+        if heroWorldXZ != nil, let heroNode = heroVisualNode {
             let desiredOpacity: CGFloat = insideAnyBrush ? 0.64 : 1.0
             if abs(heroNode.opacity - desiredOpacity) > 0.02 {
                 heroNode.opacity = desiredOpacity
@@ -370,6 +380,8 @@ final class MOBAEnvironmentBuilder {
         parent.addChildNode(waterNode)
 
         // Bờ đá tự nhiên chắn ngoài giới hạn sông walkable (`abs(across) = 7.8m`) để định hình túi sông rõ ràng
+        let hasBundledRocks = LocalModelLoader.shared.loadMapPropNode(stem: "prop_rock_group") != nil
+
         let outerBankMat = SCNMaterial()
         outerBankMat.lightingModel = .blinn
         outerBankMat.diffuse.contents = UIColor(red: 0.13, green: 0.20, blue: 0.28, alpha: 1.0)
@@ -381,15 +393,18 @@ final class MOBAEnvironmentBuilder {
 
         for side in [Float(-1), Float(1)] {
             for alongOff in [Float(-2.1), Float(0.0), Float(2.1)] {
-                let rockPos = Self.laneToWorld(along: alongOff, across: side * 8.35)
-                let h: Float = alongOff == 0 ? 1.05 : 1.45
-                let rockGeo = SCNCylinder(radius: CGFloat(0.68), height: CGFloat(h))
-                rockGeo.radialSegmentCount = 6
-                rockGeo.materials = [outerBankMat]
-                let rock = SCNNode(geometry: rockGeo)
-                rock.position = SCNVector3(rockPos.x, h * 0.5 - 0.05, rockPos.y)
-                rock.eulerAngles.y = Self.laneYaw + alongOff * 0.3
-                parent.addChildNode(rock)
+                if !hasBundledRocks {
+                    let rockPos = Self.laneToWorld(along: alongOff, across: side * 8.35)
+                    let h: Float = alongOff == 0 ? 1.05 : 1.45
+                    let rockGeo = SCNCylinder(radius: CGFloat(0.68), height: CGFloat(h))
+                    rockGeo.radialSegmentCount = 6
+                    rockGeo.materials = [outerBankMat]
+                    let rock = SCNNode(geometry: rockGeo)
+                    rock.position = SCNVector3(rockPos.x, h * 0.5 - 0.05, rockPos.y)
+                    rock.eulerAngles.y = Self.laneYaw + alongOff * 0.3
+                    rock.castsShadow = false
+                    parent.addChildNode(rock)
+                }
 
                 if alongOff == 0 {
                     let shardGeo = SCNCone(topRadius: 0.0, bottomRadius: 0.18, height: 0.65)
@@ -490,6 +505,103 @@ final class MOBAEnvironmentBuilder {
         redRuneMat.lightingModel = .constant
         redRuneMat.diffuse.contents = UIColor(red: 1.00, green: 0.28, blue: 0.36, alpha: 0.92)
 
+        // Ưu tiên dựng 8 đoạn tường đá từ model 3D thật `prop_wall.glb` khớp khít từng đoạn `MOBAMapConfig.stoneWallSegments`
+        if let probeWall = LocalModelLoader.shared.loadMapPropNode(stem: "prop_wall"),
+           let wallBounds = LocalModelLoader.computeExactHierarchyBounds(of: probeWall) {
+            let rawW = max(1e-4, wallBounds.max.x - wallBounds.min.x)
+            let rawH = max(1e-4, wallBounds.max.y - wallBounds.min.y)
+            let rawD = max(1e-4, wallBounds.max.z - wallBounds.min.z)
+            let longAxisIsX = (rawW >= rawD)
+            let rawLongSpan = longAxisIsX ? rawW : rawD
+            let rawDepthSpan = longAxisIsX ? rawD : rawW
+
+            let targetWallHeight: Float = 1.12
+            let targetWallDepth: Float = 0.68
+            let preferredTileLength: Float = 3.45
+
+            for seg in MOBAMapConfig.stoneWallSegments {
+                var startXZ = seg.startXZ
+                var endXZ = seg.endXZ
+                // Kéo dài thêm 5.4m phía sau 2 trụ đối với 4 đoạn tường dọc đường giữa để khung cảnh khép kín đẹp mắt
+                if seg.id.hasSuffix("_lane") {
+                    let (sa, sc) = Self.worldToLane(startXZ)
+                    let (ea, ec) = Self.worldToLane(endXZ)
+                    if abs(sa) > abs(ea) {
+                        startXZ = Self.laneToWorld(along: (sa >= 0 ? 16.6 : -16.6), across: sc)
+                    } else {
+                        endXZ = Self.laneToWorld(along: (ea >= 0 ? 16.6 : -16.6), across: ec)
+                    }
+                }
+
+                let delta = endXZ - startXZ
+                let segLength = simd_length(delta)
+                guard segLength > 0.2 else { continue }
+                let dir = delta / segLength
+                let tileCount = max(1, Int(round(segLength / preferredTileLength)))
+                let tileLength = segLength / Float(tileCount)
+                let yaw = longAxisIsX ? atan2(-dir.y, dir.x) : atan2(dir.x, dir.y)
+
+                let scaleLong = (tileLength * 1.03) / rawLongSpan
+                let scaleH = targetWallHeight / rawH
+                let scaleDepth = targetWallDepth / rawDepthSpan
+                let scaleVec = longAxisIsX
+                    ? SIMD3<Float>(scaleLong, scaleH, scaleDepth)
+                    : SIMD3<Float>(scaleDepth, scaleH, scaleLong)
+
+                for t in 0..<tileCount {
+                    guard let wallClone = LocalModelLoader.shared.loadMapPropNode(stem: "prop_wall") else { continue }
+                    let frac = (Float(t) + 0.5) / Float(tileCount)
+                    let centerOnLine = startXZ + delta * frac
+                    // Lùi ra ngoài đúng nửa bề dày tường theo `-seg.normalXZ` để mặt trong khớp 100% đường va chạm!
+                    let centerOutward = centerOnLine - seg.normalXZ * (targetWallDepth * 0.5)
+
+                    let holder = Self.wrapNormalizedProp(
+                        wallClone,
+                        precomputedBounds: wallBounds,
+                        scale: scaleVec,
+                        bottomY: -0.02
+                    )
+                    holder.position = SCNVector3(centerOutward.x, 0, centerOutward.y)
+                    holder.eulerAngles.y = yaw
+                    wallGroup.addChildNode(holder)
+                }
+            }
+
+            // Giữ 4 trụ đá Cổ Ngữ đầu cửa sông + dải sáng phân định đội Xanh/Đỏ để người chơi dễ đọc khe sông 6.0m
+            let laneRuneLen: Float = 13.4
+            let laneRuneCenterAlong: Float = Self.halfRiverOpening + laneRuneLen * 0.5
+            let runeStripGeo = SCNBox(width: 0.07, height: 0.04, length: CGFloat(laneRuneLen), chamferRadius: 0.015)
+
+            for alongSign in [Float(-1), Float(1)] {
+                let teamRuneMat = (alongSign < 0) ? blueRuneMat : redRuneMat
+                for acrossSign in [Float(-1), Float(1)] {
+                    let stripCopy = runeStripGeo.copy() as! SCNBox
+                    stripCopy.materials = [teamRuneMat]
+                    let stripWorld = Self.laneToWorld(
+                        along: alongSign * laneRuneCenterAlong,
+                        across: acrossSign * (Self.halfLaneWidth + 0.08)
+                    )
+                    let stripNode = SCNNode(geometry: stripCopy)
+                    stripNode.position = SCNVector3(stripWorld.x, 0.04, stripWorld.y)
+                    stripNode.eulerAngles.y = Self.laneYaw
+                    stripNode.castsShadow = false
+                    wallGroup.addChildNode(stripNode)
+
+                    let gateWorld = Self.laneToWorld(along: alongSign * 3.16, across: acrossSign * 4.66)
+                    let gatePillar = buildRiverGateObelisk(
+                        stoneMat: curbStoneMat,
+                        goldMat: goldTrimMat,
+                        runeMat: teamRuneMat
+                    )
+                    gatePillar.position = SCNVector3(gateWorld.x, 0, gateWorld.y)
+                    gatePillar.eulerAngles.y = Self.laneYaw
+                    wallGroup.addChildNode(gatePillar)
+                }
+            }
+            return
+        }
+
+        // Dự phòng procedural nếu thiếu `prop_wall.glb`
         // Mỗi đoạn tường kéo dài từ `abs(along) = 3.00m` đến `17.20m` (chiều dài 14.20m, tâm tại ±10.10m).
         // Mặt trong của tường nằm đúng tại `abs(across) = 4.30m` để khớp 100% bán kính trượt tường của GameplayScale!
         let segmentLength: Float = 14.20
@@ -607,17 +719,17 @@ final class MOBAEnvironmentBuilder {
         return holder
     }
 
-    // MARK: - 5. Blue (SW) & Red (NE) 3D MOBA Tier-1 Crystal Towers (~3.82m tall, ±12.5m)
+    // MARK: - 5. Blue (SW) & Red (NE) 3D MOBA Tier-1 Crystal Towers (~4.1m tall, ±12.5m)
 
     private func buildMidLaneTier1Towers(in parent: SCNNode) {
-        let bluePos = Self.laneToWorld(along: Self.blueTowerAlong, across: 0) // (-8.8388, +8.8388)
+        let bluePos = MOBAMapConfig.blueTowerPositionXZ // (-8.8388, +8.8388)
         let blueTower = buildTier1CrystalTurret(isBlueTeam: true)
         blueTower.name = "moba_tower_blue_t1"
         blueTower.position = SCNVector3(bluePos.x, 0, bluePos.y)
         blueTower.eulerAngles.y = Self.laneYaw // Hướng thẳng về tâm (0, 0) dọc +laneAxis
         parent.addChildNode(blueTower)
 
-        let redPos = Self.laneToWorld(along: Self.redTowerAlong, across: 0) // (+8.8388, -8.8388)
+        let redPos = MOBAMapConfig.redTowerPositionXZ // (+8.8388, -8.8388)
         let redTower = buildTier1CrystalTurret(isBlueTeam: false)
         redTower.name = "moba_tower_red_t1"
         redTower.position = SCNVector3(redPos.x, 0, redPos.y)
@@ -632,18 +744,6 @@ final class MOBAEnvironmentBuilder {
             ? UIColor(red: 0.16, green: 0.84, blue: 1.00, alpha: 1.0)
             : UIColor(red: 1.00, green: 0.24, blue: 0.32, alpha: 1.0)
 
-        let stoneMat = SCNMaterial()
-        stoneMat.lightingModel = .blinn
-        stoneMat.diffuse.contents = isBlueTeam
-            ? UIColor(red: 0.16, green: 0.22, blue: 0.34, alpha: 1.0)
-            : UIColor(red: 0.26, green: 0.17, blue: 0.22, alpha: 1.0)
-        stoneMat.specular.contents = UIColor(white: 0.45, alpha: 1.0)
-
-        let obsidianMat = SCNMaterial()
-        obsidianMat.lightingModel = .blinn
-        obsidianMat.diffuse.contents = UIColor(red: 0.08, green: 0.10, blue: 0.16, alpha: 1.0)
-        obsidianMat.specular.contents = UIColor(white: 0.6, alpha: 1.0)
-
         let goldMat = SCNMaterial()
         goldMat.lightingModel = .blinn
         goldMat.diffuse.contents = UIColor(red: 0.92, green: 0.76, blue: 0.34, alpha: 1.0)
@@ -656,7 +756,7 @@ final class MOBAEnvironmentBuilder {
         crystalMat.emission.contents = teamColor.withAlphaComponent(0.78)
         crystalMat.specular.contents = UIColor.white
 
-        // 0. Vòng tròn cổ ngữ chân trụ & cung ranh giới tầm trụ dưới mặt đất (y = 0.006m)
+        // 0. Vòng tròn cổ ngữ chân trụ & cung ranh giới tầm trụ dưới mặt đất (y = 0.008m)
         let rangePlane = SCNPlane(width: 5.4, height: 5.4)
         let rangeMat = SCNMaterial()
         rangeMat.lightingModel = .constant
@@ -671,94 +771,167 @@ final class MOBAEnvironmentBuilder {
         rangeNode.castsShadow = false
         root.addChildNode(rangeNode)
 
-        // 1. Bệ đá bát giác 2 tầng khớp chính xác bán kính va chạm `1.15m`
-        let lowerPedestal = SCNCylinder(radius: CGFloat(Self.towerCollisionRadius), height: 0.46)
-        lowerPedestal.radialSegmentCount = 8
-        lowerPedestal.materials = [stoneMat]
-        let lowerNode = SCNNode(geometry: lowerPedestal)
-        lowerNode.position = SCNVector3(0, 0.23, 0)
-        root.addChildNode(lowerNode)
+        var haloHeight: Float = 2.88
+        var crystalCenterHeight: Float = 3.22
 
-        let goldRim = SCNCylinder(radius: 1.02, height: 0.14)
-        goldRim.radialSegmentCount = 8
-        goldRim.materials = [goldMat]
-        let rimNode = SCNNode(geometry: goldRim)
-        rimNode.position = SCNVector3(0, 0.52, 0)
-        root.addChildNode(rimNode)
+        // 1. Ưu tiên thân tháp 3D CC0 `prop_tower.glb` (~3.55m thân đá + pha lê lơ lửng đạt đỉnh ~4.15m) + 2 lá cờ đội hai bên
+        if let towerProp = LocalModelLoader.shared.loadMapPropNode(stem: "prop_tower"),
+           let bounds = LocalModelLoader.computeExactHierarchyBounds(of: towerProp) {
+            let rawH = max(1e-4, bounds.max.y - bounds.min.y)
+            let desiredStoneHeight: Float = 3.42
+            let uniformScale = desiredStoneHeight / rawH
 
-        // 2. Thân trụ thuôn cao kiểu kiến trúc tháp canh Liên Quân (0.58m -> 2.55m)
-        let coreShaft = SCNCone(topRadius: 0.36, bottomRadius: 0.66, height: 1.98)
-        coreShaft.radialSegmentCount = 8
-        coreShaft.materials = [obsidianMat]
-        let shaftNode = SCNNode(geometry: coreShaft)
-        shaftNode.position = SCNVector3(0, 1.56, 0)
-        root.addChildNode(shaftNode)
+            // Tách vật liệu & tô màu mái tháp (`Main`) theo đội Xanh / Đỏ để phân biệt 2 đầu đường giữa rõ rệt
+            let teamRoofTint = isBlueTeam
+                ? UIColor(red: 0.10, green: 0.48, blue: 0.94, alpha: 1.0)
+                : UIColor(red: 0.84, green: 0.16, blue: 0.22, alpha: 1.0)
+            Self.tintClonedPropMaterials(in: towerProp) { mat in
+                let lower = (mat.name ?? "").lowercased()
+                if lower == "main" {
+                    mat.diffuse.contents = teamRoofTint
+                    mat.emission.contents = teamRoofTint.withAlphaComponent(0.16)
+                }
+            }
 
-        // 4 cánh giáp trụ mạ vàng ôm quanh thân tháp
-        let finGeo = SCNBox(width: 0.20, height: 1.85, length: 0.42, chamferRadius: 0.04)
-        finGeo.materials = [stoneMat]
-        let finTrimGeo = SCNBox(width: 0.22, height: 0.38, length: 0.46, chamferRadius: 0.03)
-        finTrimGeo.materials = [goldMat]
+            let wrappedTower = Self.wrapNormalizedProp(
+                towerProp,
+                precomputedBounds: bounds,
+                scale: SIMD3<Float>(repeating: uniformScale),
+                bottomY: 0.0
+            )
+            wrappedTower.name = "moba_prop_tower_mesh"
+            root.addChildNode(wrappedTower)
 
-        for i in 0..<4 {
-            let angle = Float(i) * (.pi * 0.5) + (.pi * 0.25)
-            let finPivot = SCNNode()
-            finPivot.eulerAngles.y = angle
+            haloHeight = 3.58
+            crystalCenterHeight = 3.92
 
-            let fin = SCNNode(geometry: finGeo)
-            fin.position = SCNVector3(0, 1.48, 0.58)
-            fin.eulerAngles.x = -0.13
-            finPivot.addChildNode(fin)
+            // Gắn 2 cờ hiệu đội (`prop_banner_blue.glb` / `prop_banner_red.glb`) gọn hai bên sườn sau trụ
+            let bannerStem = isBlueTeam ? "prop_banner_blue" : "prop_banner_red"
+            if let probeBanner = LocalModelLoader.shared.loadMapPropNode(stem: bannerStem),
+               let bannerBounds = LocalModelLoader.computeExactHierarchyBounds(of: probeBanner) {
+                let bRawH = max(1e-4, bannerBounds.max.y - bannerBounds.min.y)
+                let bScale = 2.05 / bRawH
 
-            let trim = SCNNode(geometry: finTrimGeo)
-            trim.position = SCNVector3(0, 2.26, 0.48)
-            trim.eulerAngles.x = -0.13
-            finPivot.addChildNode(trim)
+                for side in [Float(-1), Float(1)] {
+                    guard let bannerNode = (side < 0 ? probeBanner : LocalModelLoader.shared.loadMapPropNode(stem: bannerStem)) else {
+                        continue
+                    }
+                    let wrappedBanner = Self.wrapNormalizedProp(
+                        bannerNode,
+                        precomputedBounds: bannerBounds,
+                        scale: SIMD3<Float>(repeating: bScale),
+                        bottomY: 0.0
+                    )
+                    wrappedBanner.position = SCNVector3(side * 1.24, 0.0, -0.34)
+                    wrappedBanner.eulerAngles.y = side * 0.24
+                    Self.setCastsShadowRecursive(wrappedBanner, castsShadow: false)
+                    root.addChildNode(wrappedBanner)
+                }
+            }
+        } else {
+            // Dự phòng procedural nếu thiếu `prop_tower.glb`
+            let stoneMat = SCNMaterial()
+            stoneMat.lightingModel = .blinn
+            stoneMat.diffuse.contents = isBlueTeam
+                ? UIColor(red: 0.16, green: 0.22, blue: 0.34, alpha: 1.0)
+                : UIColor(red: 0.26, green: 0.17, blue: 0.22, alpha: 1.0)
+            stoneMat.specular.contents = UIColor(white: 0.45, alpha: 1.0)
 
-            root.addChildNode(finPivot)
+            let obsidianMat = SCNMaterial()
+            obsidianMat.lightingModel = .blinn
+            obsidianMat.diffuse.contents = UIColor(red: 0.08, green: 0.10, blue: 0.16, alpha: 1.0)
+            obsidianMat.specular.contents = UIColor(white: 0.6, alpha: 1.0)
+
+            // Bệ đá bát giác 2 tầng khớp chính xác bán kính va chạm `1.15m`
+            let lowerPedestal = SCNCylinder(radius: CGFloat(Self.towerCollisionRadius), height: 0.46)
+            lowerPedestal.radialSegmentCount = 8
+            lowerPedestal.materials = [stoneMat]
+            let lowerNode = SCNNode(geometry: lowerPedestal)
+            lowerNode.position = SCNVector3(0, 0.23, 0)
+            root.addChildNode(lowerNode)
+
+            let goldRim = SCNCylinder(radius: 1.02, height: 0.14)
+            goldRim.radialSegmentCount = 8
+            goldRim.materials = [goldMat]
+            let rimNode = SCNNode(geometry: goldRim)
+            rimNode.position = SCNVector3(0, 0.52, 0)
+            root.addChildNode(rimNode)
+
+            // Thân trụ thuôn cao kiểu kiến trúc tháp canh Liên Quân (0.58m -> 2.55m)
+            let coreShaft = SCNCone(topRadius: 0.36, bottomRadius: 0.66, height: 1.98)
+            coreShaft.radialSegmentCount = 8
+            coreShaft.materials = [obsidianMat]
+            let shaftNode = SCNNode(geometry: coreShaft)
+            shaftNode.position = SCNVector3(0, 1.56, 0)
+            root.addChildNode(shaftNode)
+
+            let finGeo = SCNBox(width: 0.20, height: 1.85, length: 0.42, chamferRadius: 0.04)
+            finGeo.materials = [stoneMat]
+            let finTrimGeo = SCNBox(width: 0.22, height: 0.38, length: 0.46, chamferRadius: 0.03)
+            finTrimGeo.materials = [goldMat]
+
+            for i in 0..<4 {
+                let angle = Float(i) * (.pi * 0.5) + (.pi * 0.25)
+                let finPivot = SCNNode()
+                finPivot.eulerAngles.y = angle
+
+                let fin = SCNNode(geometry: finGeo)
+                fin.position = SCNVector3(0, 1.48, 0.58)
+                fin.eulerAngles.x = -0.13
+                finPivot.addChildNode(fin)
+
+                let trim = SCNNode(geometry: finTrimGeo)
+                trim.position = SCNVector3(0, 2.26, 0.48)
+                trim.eulerAngles.x = -0.13
+                finPivot.addChildNode(trim)
+
+                root.addChildNode(finPivot)
+            }
+
+            let crestGeo = SCNBox(width: 0.46, height: 0.68, length: 0.14, chamferRadius: 0.04)
+            crestGeo.materials = [goldMat]
+            let crestNode = SCNNode(geometry: crestGeo)
+            crestNode.position = SCNVector3(0, 1.65, 0.56)
+            root.addChildNode(crestNode)
+
+            let crestGemGeo = SCNSphere(radius: 0.13)
+            crestGemGeo.segmentCount = 10
+            crestGemGeo.materials = [crystalMat]
+            let crestGem = SCNNode(geometry: crestGemGeo)
+            crestGem.position = SCNVector3(0, 1.68, 0.64)
+            root.addChildNode(crestGem)
         }
 
-        // Khiên biểu tượng mặt trước trụ (+Z hướng về tâm đường giữa)
-        let crestGeo = SCNBox(width: 0.46, height: 0.68, length: 0.14, chamferRadius: 0.04)
-        crestGeo.materials = [goldMat]
-        let crestNode = SCNNode(geometry: crestGeo)
-        crestNode.position = SCNVector3(0, 1.65, 0.56)
-        root.addChildNode(crestNode)
-
-        let crestGemGeo = SCNSphere(radius: 0.13)
-        crestGemGeo.segmentCount = 10
-        crestGemGeo.materials = [crystalMat]
-        let crestGem = SCNNode(geometry: crestGemGeo)
-        crestGem.position = SCNVector3(0, 1.68, 0.64)
-        root.addChildNode(crestGem)
-
-        // 3. Vòng kim cô hoàng kim lơ lửng tại y = 2.88m
+        // 3. Vòng kim cô hoàng kim lơ lửng trên đỉnh trụ
         let haloGeo = SCNTorus(ringRadius: 0.62, pipeRadius: 0.055)
         haloGeo.ringSegmentCount = 18
         haloGeo.pipeSegmentCount = 8
         haloGeo.materials = [goldMat]
         let haloNode = SCNNode(geometry: haloGeo)
-        haloNode.position = SCNVector3(0, 2.88, 0)
+        haloNode.position = SCNVector3(0, haloHeight, 0)
         haloNode.eulerAngles.x = 0.20
+        haloNode.castsShadow = false
         haloNode.runAction(.repeatForever(.rotateBy(x: 0, y: CGFloat.pi * 2.0, z: 0, duration: 9.0)))
         root.addChildNode(haloNode)
 
-        // 4. Viên đại pha lê năng lượng lơ lửng trên đỉnh trụ (đỉnh chạm ~3.82m chuẩn MOBA!)
+        // 4. Viên đại pha lê năng lượng lơ lửng trên đỉnh trụ (tổng chiều cao ~4.1m–4.3m nổi bật hai đầu sân!)
         let crystalHolder = SCNNode()
-        crystalHolder.position = SCNVector3(0, 3.22, 0)
+        crystalHolder.position = SCNVector3(0, crystalCenterHeight, 0)
 
-        let upperCrystal = SCNCone(topRadius: 0.0, bottomRadius: 0.34, height: 0.64)
+        let upperCrystal = SCNCone(topRadius: 0.0, bottomRadius: 0.32, height: 0.58)
         upperCrystal.radialSegmentCount = 6
         upperCrystal.materials = [crystalMat]
         let upperCrystalNode = SCNNode(geometry: upperCrystal)
-        upperCrystalNode.position = SCNVector3(0, 0.30, 0) // Đỉnh đạt 3.22 + 0.62 = 3.84m!
+        upperCrystalNode.position = SCNVector3(0, 0.27, 0)
+        upperCrystalNode.castsShadow = false
         crystalHolder.addChildNode(upperCrystalNode)
 
-        let lowerCrystal = SCNCone(topRadius: 0.34, bottomRadius: 0.0, height: 0.44)
+        let lowerCrystal = SCNCone(topRadius: 0.32, bottomRadius: 0.0, height: 0.40)
         lowerCrystal.radialSegmentCount = 6
         lowerCrystal.materials = [crystalMat]
         let lowerCrystalNode = SCNNode(geometry: lowerCrystal)
-        lowerCrystalNode.position = SCNVector3(0, -0.24, 0)
+        lowerCrystalNode.position = SCNVector3(0, -0.22, 0)
+        lowerCrystalNode.castsShadow = false
         crystalHolder.addChildNode(lowerCrystalNode)
 
         let bobUp = SCNAction.moveBy(x: 0, y: 0.11, z: 0, duration: 1.55)
@@ -799,15 +972,19 @@ final class MOBAEnvironmentBuilder {
         padMat.writesToDepthBuffer = false
         padMat.blendMode = .alpha
 
-        for (index, coord) in Self.brushLaneCoordinates.enumerated() {
-            let worldPos = Self.laneToWorld(along: coord.along, across: coord.across)
+        let probeBush = LocalModelLoader.shared.loadMapPropNode(stem: "prop_bush")
+        let bushBounds = probeBush.flatMap { LocalModelLoader.computeExactHierarchyBounds(of: $0) }
+        var usedProbeBush = false
+
+        for (index, brushZone) in MOBAMapConfig.brushZones.enumerated() {
+            let worldPos = brushZone.centerXZ
             let clusterHolder = SCNNode()
             clusterHolder.name = "moba_river_brush_\(index)"
             clusterHolder.position = SCNVector3(worldPos.x, 0, worldPos.y)
             brushRoot.addChildNode(clusterHolder)
 
             // 1. Thảm rêu xanh thẫm bán kính đúng 1.25m (đường kính 2.50m) báo vùng ẩn thân bụi cỏ
-            let padPlane = SCNPlane(width: CGFloat(Self.brushRadius * 2.0), height: CGFloat(Self.brushRadius * 2.0))
+            let padPlane = SCNPlane(width: CGFloat(brushZone.radius * 2.0), height: CGFloat(brushZone.radius * 2.0))
             padPlane.materials = [padMat]
             let padNode = SCNNode(geometry: padPlane)
             padNode.eulerAngles.x = -.pi * 0.5
@@ -815,36 +992,77 @@ final class MOBAEnvironmentBuilder {
             padNode.castsShadow = false
             clusterHolder.addChildNode(padNode)
 
-            // 2. Cụm khóm cỏ 3D hai tầng lá (tâm cao ~1.28m + vòng ngoài ~0.95m phủ kín bán kính 1.25m)
+            // 2. Cụm bụi cỏ 3D (ưu tiên model CC0 `prop_bush.glb` nhuộm xanh ngọc MOBA, dự phòng khóm cỏ procedural)
             let swayPivot = SCNNode()
             clusterHolder.addChildNode(swayPivot)
 
-            // Vòng khóm lá trung tâm
-            for i in 0..<6 {
-                let a = Float(i) * (.pi / 3.0) + Float(index) * 0.4
-                let r: Float = 0.34
-                let blade = makeGrassTuftBlade(
-                    height: 1.24 + Float(i % 2) * 0.14,
-                    baseRadius: 0.20,
-                    material: i % 2 == 0 ? lushTipMat : deepLeafMat
-                )
-                blade.position = SCNVector3(cos(a) * r, 0, sin(a) * r)
-                blade.eulerAngles = SCNVector3(sin(a) * 0.22, a, -cos(a) * 0.22)
-                swayPivot.addChildNode(blade)
-            }
+            if let bBounds = bushBounds {
+                let rawH = max(1e-4, bBounds.max.y - bBounds.min.y)
+                let subSpecs: [(dx: Float, dz: Float, height: Float, yaw: Float)] = [
+                    (0.00,  0.00, 1.12, Float(index) * 0.9),
+                    (0.46,  0.24, 0.84, Float(index) * 1.1 + 1.8),
+                    (-0.44, -0.22, 0.80, Float(index) * 1.3 + 3.6)
+                ]
+                let vibrantEmerald = UIColor(red: 0.11, green: 0.58, blue: 0.30, alpha: 1.0)
+                let softEmeraldEmit = UIColor(red: 0.02, green: 0.11, blue: 0.05, alpha: 1.0)
 
-            // Vòng khóm lá rìa ngoài mở xòe tự nhiên tới r = 1.12m
-            for i in 0..<11 {
-                let a = Float(i) * (2.0 * .pi / 11.0) + 0.2
-                let r: Float = 0.78 + Float(i % 3) * 0.11
-                let blade = makeGrassTuftBlade(
-                    height: 0.92 + Float(i % 3) * 0.12,
-                    baseRadius: 0.19,
-                    material: i % 3 == 0 ? lushTipMat : deepLeafMat
-                )
-                blade.position = SCNVector3(cos(a) * r, 0, sin(a) * r)
-                blade.eulerAngles = SCNVector3(sin(a) * 0.34, a + 0.5, -cos(a) * 0.34)
-                swayPivot.addChildNode(blade)
+                for spec in subSpecs {
+                    let bushModel: SCNNode?
+                    if !usedProbeBush, let first = probeBush {
+                        usedProbeBush = true
+                        bushModel = first
+                    } else {
+                        bushModel = LocalModelLoader.shared.loadMapPropNode(stem: "prop_bush")
+                    }
+                    guard let model = bushModel else { continue }
+
+                    Self.tintClonedPropMaterials(in: model) { mat in
+                        mat.diffuse.contents = vibrantEmerald
+                        mat.emission.contents = softEmeraldEmit
+                        mat.roughness.contents = CGFloat(0.76)
+                    }
+
+                    let scale = spec.height / rawH
+                    let wrapped = Self.wrapNormalizedProp(
+                        model,
+                        precomputedBounds: bBounds,
+                        scale: SIMD3<Float>(repeating: scale),
+                        bottomY: -0.02
+                    )
+                    wrapped.position = SCNVector3(spec.dx, 0, spec.dz)
+                    wrapped.eulerAngles.y = spec.yaw
+                    Self.setCastsShadowRecursive(wrapped, castsShadow: false)
+                    swayPivot.addChildNode(wrapped)
+                }
+            } else {
+                // Dự phòng procedural nếu thiếu `prop_bush.glb`
+                for i in 0..<6 {
+                    let a = Float(i) * (.pi / 3.0) + Float(index) * 0.4
+                    let r: Float = 0.34
+                    let blade = makeGrassTuftBlade(
+                        height: 1.24 + Float(i % 2) * 0.14,
+                        baseRadius: 0.20,
+                        material: i % 2 == 0 ? lushTipMat : deepLeafMat
+                    )
+                    blade.position = SCNVector3(cos(a) * r, 0, sin(a) * r)
+                    blade.eulerAngles = SCNVector3(sin(a) * 0.22, a, -cos(a) * 0.22)
+                    Self.setCastsShadowRecursive(blade, castsShadow: false)
+                    swayPivot.addChildNode(blade)
+                }
+
+                for i in 0..<11 {
+                    let a = Float(i) * (2.0 * .pi / 11.0) + 0.2
+                    let r: Float = 0.78 + Float(i % 3) * 0.11
+                    let blade = makeGrassTuftBlade(
+                        height: 0.92 + Float(i % 3) * 0.12,
+                        baseRadius: 0.19,
+                        material: i % 3 == 0 ? lushTipMat : deepLeafMat
+                    )
+                    blade.position = SCNVector3(cos(a) * r, 0, sin(a) * r)
+                    blade.eulerAngles = SCNVector3(sin(a) * 0.34, a + 0.5, -cos(a) * 0.34)
+                    Self.setCastsShadowRecursive(blade, castsShadow: false)
+                    swayPivot.addChildNode(blade)
+                }
             }
 
             // Hai đốm đom đóm sông lơ lửng trên ngọn cỏ
@@ -860,6 +1078,155 @@ final class MOBAEnvironmentBuilder {
 
             brushClusterNodes.append((centerXZ: worldPos, node: swayPivot, isRustling: false))
         }
+    }
+
+    // MARK: - 7. Outer Jungle Forest & Riverbank Cliffs (`prop_pine_group.glb` & `prop_rock_group.glb`)
+
+    /// Đặt rừng thông 3D và khối đá bờ sông quanh chu vi ngoài khu vực chiến đấu (hoàn toàn ngoài vùng walkable,
+    /// `castsShadow = false` tuyệt đối để giữ máy iPhone luôn mát và ít draw call).
+    private func buildOuterJungleForestAndCliffs(in parent: SCNNode) {
+        let perimeterRoot = SCNNode()
+        perimeterRoot.name = "moba_outer_jungle_perimeter"
+        parent.addChildNode(perimeterRoot)
+
+        // A. Cụm rừng thông 3D quanh 4 góc rừng & hậu cứ 2 trụ (14 bản sao gọn nhẹ)
+        if let probePine = LocalModelLoader.shared.loadMapPropNode(stem: "prop_pine_group"),
+           let pineBounds = LocalModelLoader.computeExactHierarchyBounds(of: probePine) {
+            let rawH = max(1e-4, pineBounds.max.y - pineBounds.min.y)
+            let pinePlacements: [(along: Float, across: Float, height: Float, yaw: Float)] = [
+                // Góc rừng Tây-Bắc (SW-NW)
+                (-5.6,  7.4, 3.3, 0.4),
+                (-9.4,  7.2, 3.8, 1.9),
+                (-13.6, 7.6, 4.1, 3.2),
+                // Góc rừng Đông-Nam (SW-SE)
+                (-5.6, -7.4, 3.2, 2.5),
+                (-9.6, -7.3, 3.9, 0.8),
+                (-13.8, -7.5, 4.0, 4.4),
+                // Góc rừng Bắc-Tây (NE-NW)
+                (5.6,   7.4, 3.4, 5.1),
+                (9.5,   7.2, 3.7, 1.2),
+                (13.6,  7.6, 4.2, 2.8),
+                // Góc rừng Đông-Nam trên (NE-SE)
+                (5.6,  -7.4, 3.3, 3.9),
+                (9.6,  -7.3, 3.8, 0.3),
+                (13.8, -7.5, 4.1, 5.6),
+                // Khung rừng xa sau Trụ Xanh & Trụ Đỏ
+                (-16.8, -2.8, 3.6, 1.5),
+                (16.8,   2.8, 3.6, 4.7)
+            ]
+
+            for (idx, p) in pinePlacements.enumerated() {
+                guard let pineNode = (idx == 0 ? probePine : LocalModelLoader.shared.loadMapPropNode(stem: "prop_pine_group")) else {
+                    continue
+                }
+                let s = p.height / rawH
+                let wrapped = Self.wrapNormalizedProp(
+                    pineNode,
+                    precomputedBounds: pineBounds,
+                    scale: SIMD3<Float>(repeating: s),
+                    bottomY: -0.08
+                )
+                let world = Self.laneToWorld(along: p.along, across: p.across)
+                wrapped.position = SCNVector3(world.x, 0, world.y)
+                wrapped.eulerAngles.y = p.yaw
+                Self.setCastsShadowRecursive(wrapped, castsShadow: false)
+                perimeterRoot.addChildNode(wrapped)
+            }
+        }
+
+        // B. Vách đá bờ sông & tảng đá chân tường ngoài (`prop_rock_group.glb`, 12 bản sao)
+        if let probeRock = LocalModelLoader.shared.loadMapPropNode(stem: "prop_rock_group"),
+           let rockBounds = LocalModelLoader.computeExactHierarchyBounds(of: probeRock) {
+            let rawW = max(1e-4, rockBounds.max.x - rockBounds.min.x)
+            let rawH = max(1e-4, rockBounds.max.y - rockBounds.min.y)
+            let rawD = max(1e-4, rockBounds.max.z - rockBounds.min.z)
+
+            let rockPlacements: [(along: Float, across: Float, width: Float, height: Float, yaw: Float)] = [
+                // Hai đầu chặn tự nhiên ngoài túi sông (`abs(across) > 8.4m`)
+                (-2.0,  8.9, 2.6, 1.25, 0.3),
+                ( 0.0,  9.3, 3.0, 1.45, 1.7),
+                ( 2.0,  8.9, 2.6, 1.20, 3.1),
+                (-2.0, -8.9, 2.6, 1.20, 2.2),
+                ( 0.0, -9.3, 3.0, 1.45, 4.6),
+                ( 2.0, -8.9, 2.6, 1.25, 5.5),
+                // Cụm đá rìa ngoài tường đường giữa (ngoài `abs(across) >= 6.0m`)
+                (-7.4,  6.2, 2.4, 0.95, 1.1),
+                (-11.8, 6.1, 2.7, 1.10, 3.8),
+                (-7.4, -6.2, 2.4, 0.95, 2.4),
+                ( 7.4,  6.2, 2.5, 1.00, 0.7),
+                ( 7.4, -6.2, 2.5, 1.00, 4.2),
+                ( 11.8, -6.1, 2.7, 1.10, 5.1)
+            ]
+
+            for (idx, r) in rockPlacements.enumerated() {
+                guard let rockNode = (idx == 0 ? probeRock : LocalModelLoader.shared.loadMapPropNode(stem: "prop_rock_group")) else {
+                    continue
+                }
+                let sx = r.width / rawW
+                let sy = r.height / rawH
+                let sz = (r.width * 0.92) / rawD
+                let wrapped = Self.wrapNormalizedProp(
+                    rockNode,
+                    precomputedBounds: rockBounds,
+                    scale: SIMD3<Float>(sx, sy, sz),
+                    bottomY: -0.08
+                )
+                let world = Self.laneToWorld(along: r.along, across: r.across)
+                wrapped.position = SCNVector3(world.x, 0, world.y)
+                wrapped.eulerAngles.y = r.yaw
+                Self.setCastsShadowRecursive(wrapped, castsShadow: false)
+                perimeterRoot.addChildNode(wrapped)
+            }
+        }
+    }
+
+    // MARK: - 3D Prop Normalization, Tinting & Thermal Shadow Helpers
+
+    private static func wrapNormalizedProp(
+        _ propNode: SCNNode,
+        precomputedBounds bounds: (min: SIMD3<Float>, max: SIMD3<Float>),
+        scale: SIMD3<Float>,
+        bottomY: Float
+    ) -> SCNNode {
+        let cx = (bounds.min.x + bounds.max.x) * 0.5
+        let cz = (bounds.min.z + bounds.max.z) * 0.5
+        let minY = bounds.min.y
+
+        propNode.simdScale = scale
+        propNode.simdPosition = SIMD3<Float>(
+            -cx * scale.x,
+            bottomY - minY * scale.y,
+            -cz * scale.z
+        )
+
+        let holder = SCNNode()
+        holder.addChildNode(propNode)
+        return holder
+    }
+
+    private static func setCastsShadowRecursive(_ node: SCNNode, castsShadow: Bool) {
+        node.castsShadow = castsShadow
+        for child in node.childNodes {
+            setCastsShadowRecursive(child, castsShadow: castsShadow)
+        }
+    }
+
+    private static func tintClonedPropMaterials(in root: SCNNode, transform: (SCNMaterial) -> Void) {
+        func visit(_ node: SCNNode) {
+            if let geo = node.geometry, let copiedGeo = geo.copy() as? SCNGeometry {
+                let uniqueMats: [SCNMaterial] = geo.materials.map { mat in
+                    let copy = (mat.copy() as? SCNMaterial) ?? mat
+                    transform(copy)
+                    return copy
+                }
+                copiedGeo.materials = uniqueMats
+                node.geometry = copiedGeo
+            }
+            for child in node.childNodes {
+                visit(child)
+            }
+        }
+        visit(root)
     }
 
     private func makeGrassTuftBlade(height: Float, baseRadius: Float, material: SCNMaterial) -> SCNNode {

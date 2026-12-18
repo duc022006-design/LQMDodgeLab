@@ -320,6 +320,8 @@ final class DodgeArena3DController: NSObject, SCNSceneRendererDelegate {
         let visual = LocalModelLoader.shared.makeHeroVisualInstance(for: hero)
         worldRoot.addChildNode(visual.rootNode)
         hudAndHitFX.registerHeroModelForHitFlash(visual.modelNode)
+        // Đồng bộ lại SCNSkinner.baseGeometry vào bản SCNGeometry/SCNMaterial riêng vừa tách bởi Hit-Flash
+        LocalModelLoader.resyncSkinnersToCurrentGeometry(in: visual.modelNode)
         playerVisual = visual
 
         let hudRig = hudAndHitFX.makePlayerHUDRig(

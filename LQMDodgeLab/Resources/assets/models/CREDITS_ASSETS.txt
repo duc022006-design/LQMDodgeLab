@@ -1,0 +1,59 @@
+========================================================================
+3D ASSET CREDITS & LICENSE — TẬP NÉ CHIÊU LQM (LQMDodgeLab)
+========================================================================
+
+All bundled 3D models (.glb) in this directory are released under the
+CC0 1.0 Universal (Public Domain Dedication) license:
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+No attribution is legally required, no commercial or distribution
+restrictions apply, and all files are uncompressed glTF 2.0 binary
+(.glb) assets verified free of Draco or proprietary extensions.
+
+------------------------------------------------------------------------
+1. CHARACTER MODELS — KayKit by Kay Lousberg (CC0 1.0 Public Domain)
+------------------------------------------------------------------------
+Author  : Kay Lousberg (KayKit — https://kaylousberg.itch.io / https://kaykit.com)
+License : CC0 1.0 Universal (Public Domain)
+Packs   :
+  - KayKit Character Pack: Adventurers 1.0
+    https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
+  - KayKit Character Pack: Skeletons 1.0
+    https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0
+
+Bundled Files:
+  - nakroth.glb  <- Rogue_Hooded.glb   (Adventurers 1.0, 76 animations)
+  - violet.glb   <- Rogue.glb          (Adventurers 1.0, 76 animations)
+  - hayate.glb   <- Knight.glb         (Adventurers 1.0, 76 animations)
+  - lauriel.glb  <- Mage.glb           (Adventurers 1.0, 76 animations)
+  - grakk.glb    <- Barbarian.glb      (Adventurers 1.0, 76 animations)
+  - enemy.glb    <- Skeleton_Mage.glb  (Skeletons 1.0, 95 animations)
+
+------------------------------------------------------------------------
+2. MAP ARCHITECTURE & BANNERS — KayKit Dungeon Remastered 1.0 (CC0 1.0)
+------------------------------------------------------------------------
+Author  : Kay Lousberg (KayKit)
+License : CC0 1.0 Universal (Public Domain)
+Pack    : KayKit Dungeon Remastered 1.0
+          https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0
+
+Bundled Files:
+  - prop_banner_blue.glb <- banner_blue.gltf.glb
+  - prop_banner_red.glb  <- banner_red.gltf.glb
+
+------------------------------------------------------------------------
+3. MAP ARCHITECTURE & NATURE PROPS — Quaternius (CC0 1.0 Public Domain)
+------------------------------------------------------------------------
+Author  : Quaternius (https://quaternius.com)
+License : CC0 1.0 Universal (Public Domain)
+Packs   :
+  - Quaternius Ultimate Real Time Strategy Pack
+  - Quaternius Ultimate Nature Pack
+  (Mirrored as glTF 2.0 .glb via quaternius-showcase)
+
+Bundled Files:
+  - prop_tower.glb      <- WatchTower_SecondAge_Level3.glb
+  - prop_wall.glb       <- Wall_SecondAge.glb
+  - prop_pine_group.glb <- Resource_PineTree_Group.glb
+  - prop_rock_group.glb <- Rock_Group.glb
+  - prop_bush.glb       <- Bush_1.glb
