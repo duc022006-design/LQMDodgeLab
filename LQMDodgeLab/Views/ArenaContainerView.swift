@@ -1,7 +1,7 @@
 import SwiftUI
 import SceneKit
 
-/// Container Đấu Trường 3D: Gắn SCNView (Metal 3D) + Lớp cảm ứng MOBA UIKit + Thanh HUD có Avatar tướng trực tiếp.
+/// Container Đấu Trường 3D (Tỷ lệ thực 1:1m): Gắn SCNView (Metal 3D) + Lớp cảm ứng MOBA UIKit + Thanh HUD trực tiếp.
 struct ArenaContainerView: View {
     let mode: GameMode
     let onExitToHome: () -> Void
@@ -28,15 +28,17 @@ struct ArenaContainerView: View {
                 isPaused: shouldPauseGPU,
                 joystickStyle: settings.joystickStyle,
                 oledPureDark: settings.oledPureDark,
+                softShadowsEnabled: settings.softShadowsEnabled,
+                bootsSpeedEnabled: settings.bootsSpeedEnabled,
                 cameraPreset: settings.cameraPreset,
                 playableHeroID: settings.selectedPlayableHeroID
             )
             .ignoresSafeArea()
 
-            // Thanh HUD phía trên (Avatar tướng người chơi + Máu + Điểm + Avatar tướng địch trong Callout + Đổi góc 3D)
+            // Thanh HUD phía trên (Avatar tướng người chơi + Máu MOBA + Điểm + Callout tướng địch + Giày + Đổi góc 3D)
             VStack {
                 HStack(spacing: 8) {
-                    // Avatar Tướng người chơi + Thanh tim máu
+                    // Avatar Tướng người chơi + Thanh máu MOBA 1000 HP (3 nấc sinh mệnh)
                     HStack(spacing: 7) {
                         HeroAvatarView(
                             image: HeroAvatarRenderer.shared.avatar(for: settings.selectedPlayableHero, size: 64),
@@ -48,11 +50,19 @@ struct ArenaContainerView: View {
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundColor(Color(red: 0.35, green: 0.92, blue: 1.0))
                         } else {
-                            ForEach(0..<hud.maxHP, id: \.self) { idx in
-                                Image(systemName: idx < hud.hp ? "heart.fill" : "heart")
-                                    .font(.system(size: 13))
-                                    .foregroundColor(idx < hud.hp ? Color(red: 0.24, green: 0.92, blue: 0.48) : Color.white.opacity(0.25))
+                            let lifePips = hud.remainingLifePips
+                            ForEach(0..<3, id: \.self) { idx in
+                                Image(systemName: idx < lifePips ? "heart.fill" : "heart")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(
+                                        idx < lifePips
+                                            ? (lifePips == 1 ? Color(red: 1.0, green: 0.30, blue: 0.32) : Color(red: 0.24, green: 0.92, blue: 0.48))
+                                            : Color.white.opacity(0.25)
+                                    )
                             }
+                            Text("\(hud.hp)")
+                                .font(.system(size: 11, weight: .heavy, design: .monospaced))
+                                .foregroundColor(lifePips == 1 ? Color(red: 1.0, green: 0.42, blue: 0.42) : .white)
                         }
                     }
                     .padding(.leading, 5)
@@ -88,6 +98,7 @@ struct ArenaContainerView: View {
                             Text(hud.calloutText)
                                 .font(.system(size: 11.5, weight: .heavy))
                                 .foregroundColor(Color(red: 1.0, green: 0.90, blue: 0.35))
+                                .lineLimit(1)
                         }
                         .padding(.leading, hud.activeEnemyBanner != nil ? 4 : 10)
                         .padding(.trailing, 10)
@@ -98,14 +109,43 @@ struct ArenaContainerView: View {
 
                     Spacer()
 
-                    // Nút đổi nhanh Góc nhìn Camera 3D ngay trong trận (52° Chuẩn LQM / 64° Góc Cao)
+                    // Nút bật/tắt nhanh Giày Tốc Chạy (5.35 m/s <-> 6.20 m/s) ngay trong trận
+                    Button {
+                        settings.bootsSpeedEnabled.toggle()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: settings.bootsSpeedEnabled ? "hare.fill" : "figure.run")
+                                .font(.system(size: 10.5))
+                            Text(settings.bootsSpeedEnabled ? "6.2m/s" : "5.35m/s")
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundColor(
+                            settings.bootsSpeedEnabled
+                                ? Color(red: 0.24, green: 0.95, blue: 0.62)
+                                : Color.white.opacity(0.78)
+                        )
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .background(Color.black.opacity(0.66))
+                        .overlay(
+                            Capsule().stroke(
+                                settings.bootsSpeedEnabled
+                                    ? Color(red: 0.24, green: 0.95, blue: 0.62).opacity(0.55)
+                                    : Color.clear,
+                                lineWidth: 1
+                            )
+                        )
+                        .clipShape(Capsule())
+                    }
+
+                    // Nút đổi nhanh Góc nhìn Camera 3D 1:1m ngay trong trận (54° Chuẩn LQM / 56° Góc Rộng)
                     Button {
                         settings.cameraPreset = (settings.cameraPreset == .mobaStandard) ? .tacticalHigh : .mobaStandard
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "video.fill")
                                 .font(.system(size: 10.5))
-                            Text(settings.cameraPreset == .mobaStandard ? "3D 52°" : "3D 64°")
+                            Text(settings.cameraPreset == .mobaStandard ? "3D 54°" : "3D 56°")
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                         }
                         .foregroundColor(Color(red: 0.35, green: 0.92, blue: 1.0))
@@ -213,6 +253,7 @@ final class CombinedArena3DHostView: UIView {
         super.layoutSubviews()
         scnView.frame = bounds
         touchOverlay.frame = bounds
+        touchOverlay.controller?.updateViewportSize(width: bounds.width, height: bounds.height)
     }
 }
 
@@ -225,12 +266,16 @@ struct OptimizedSCNViewRepresentable: UIViewRepresentable {
     let isPaused: Bool
     let joystickStyle: JoystickStyle
     let oledPureDark: Bool
+    let softShadowsEnabled: Bool
+    let bootsSpeedEnabled: Bool
     let cameraPreset: ArenaCameraPreset
     let playableHeroID: String
 
     func makeUIView(context: Context) -> CombinedArena3DHostView {
-        let host = CombinedArena3DHostView(frame: UIScreen.main.bounds)
+        let screenBounds = UIScreen.main.bounds
+        let host = CombinedArena3DHostView(frame: screenBounds)
         let controller = DodgeArena3DController(mode: mode, hudState: hudState)
+        controller.updateViewportSize(width: screenBounds.width, height: screenBounds.height)
         box.controller = controller
 
         host.scnView.scene = controller.scene

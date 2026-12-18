@@ -4,6 +4,7 @@ struct HomeMenuView: View {
     @EnvironmentObject private var settings: PerformanceSettings
     @EnvironmentObject private var thermal: ThermalManager
     @EnvironmentObject private var scoreStore: ScoreStore
+    @EnvironmentObject private var modelLoaderVM: ModelLoadingViewModel
 
     let onStartEndless: () -> Void
     let onStartDaily: () -> Void
@@ -22,15 +23,19 @@ struct HomeMenuView: View {
                         Text("TẬP NÉ CHIÊU LQM")
                             .font(.system(size: 21, weight: .black, design: .rounded))
                             .foregroundColor(.white)
-                        Text("3D ARENA")
+                        Text("3D 1:1M")
                             .font(.system(size: 10, weight: .black))
                             .foregroundColor(.black)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)
                             .background(Color(red: 1.0, green: 0.82, blue: 0.24))
                             .clipShape(Capsule())
+                        ModelSourceBadgePill(
+                            source: modelLoaderVM.catalog?.heroSource ?? .proceduralFallback,
+                            slot: .hero
+                        )
                     }
-                    Text("Đấu trường 3D chuẩn MOBA · Avatar 16 tướng · Tối ưu Metal giữ mát")
+                    Text("Đường Giữa 25m tỷ lệ thực 1:1m · Sông & 4 Bụi Cỏ · Tướng 1.80m (.glb / 3D tích hợp)")
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(Color.white.opacity(0.65))
                 }
@@ -105,6 +110,36 @@ struct HomeMenuView: View {
                 }
 
                 Spacer()
+
+                // Nút bật/tắt nhanh Giày Tốc Chạy (380 MS -> 440 MS · 6.20 m/s)
+                Button {
+                    settings.bootsSpeedEnabled.toggle()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: settings.bootsSpeedEnabled ? "hare.fill" : "figure.run")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(settings.bootsSpeedEnabled ? "Giày 440 MS (6.2m/s)" : "Tốc gốc (5.35m/s)")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .foregroundColor(settings.bootsSpeedEnabled ? .black : Color.white.opacity(0.88))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        settings.bootsSpeedEnabled
+                            ? Color(red: 0.24, green: 0.94, blue: 0.62)
+                            : Color.white.opacity(0.08)
+                    )
+                    .overlay(
+                        Capsule().stroke(
+                            settings.bootsSpeedEnabled
+                                ? Color(red: 0.24, green: 0.94, blue: 0.62)
+                                : Color.white.opacity(0.16),
+                            lineWidth: 1
+                        )
+                    )
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 20)
 

@@ -10,6 +10,7 @@ enum AppScreen: Equatable {
 
 struct RootView: View {
     @EnvironmentObject private var settings: PerformanceSettings
+    @StateObject private var modelLoaderVM = ModelLoadingViewModel()
     @State private var screen: AppScreen = .home
     @State private var practiceConfig: PracticeConfig = .default
 
@@ -65,6 +66,11 @@ struct RootView: View {
             case .settings:
                 SettingsView(onBack: { screen = .home })
             }
+
+            // Lớp phủ nạp tài nguyên 3D bất đồng bộ (.glb local hoặc model 3D 1.80m tích hợp) khi khởi động / nạp lại
+            ModelLoadingOverlayView(viewModel: modelLoaderVM)
+                .zIndex(50)
         }
+        .environmentObject(modelLoaderVM)
     }
 }

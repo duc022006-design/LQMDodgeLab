@@ -40,19 +40,19 @@ enum ThermalProfile: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// Góc quay camera 3D trong đấu trường.
+/// Góc quay camera 3D phối cảnh tỉ lệ thực 1:1m trong đấu trường.
 enum ArenaCameraPreset: String, Codable, CaseIterable, Identifiable {
-    /// Góc nghiêng 52° chuẩn MOBA Liên Quân Mobile (có bám nhẹ theo bước di chuyển tướng)
+    /// Góc nghiêng 54° (FOV 40°, ngang ~15.0m) chuẩn đường giữa Liên Quân Mobile
     case mobaStandard
-    /// Góc nghiêng cao 64° nhìn bao quát toàn sân giúp dễ căn khoảng cách sát mép Hitbox
+    /// Góc nghiêng cao 56° (FOV 40°, ngang ~15.8m) nhìn bao quát sông & bụi cỏ dễ căn Hitbox
     case tacticalHigh
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .mobaStandard: return "3D Chuẩn Liên Quân (52°)"
-        case .tacticalHigh: return "3D Góc Cao Chiến Thuật (64°)"
+        case .mobaStandard: return "3D Chuẩn Liên Quân (54° · 15m)"
+        case .tacticalHigh: return "3D Góc Rộng Chiến Thuật (56° · 15.8m)"
         }
     }
 }
@@ -122,6 +122,16 @@ final class PerformanceSettings: ObservableObject {
         didSet { defaults.set(showEnemyCasterModels, forKey: Keys.showEnemyCasterModels) }
     }
 
+    /// Trang bị Giày Tốc Chạy: `false` = `5.35 m/s` (~380 MS cơ bản), `true` = `6.20 m/s` (~440 MS có giày).
+    @Published var bootsSpeedEnabled: Bool {
+        didSet { defaults.set(bootsSpeedEnabled, forKey: Keys.bootsSpeedEnabled) }
+    }
+
+    /// Bóng đổ mềm Stylized MOBA từ ánh mặt trời (tự động ngắt khi máy ấm / Low Power / chế độ Siêu Mát).
+    @Published var softShadowsEnabled: Bool {
+        didSet { defaults.set(softShadowsEnabled, forKey: Keys.softShadowsEnabled) }
+    }
+
     private enum Keys {
         static let thermalProfile = "lqm.thermalProfile"
         static let autoThermalProtection = "lqm.autoThermalProtection"
@@ -134,6 +144,8 @@ final class PerformanceSettings: ObservableObject {
         static let selectedPlayableHeroID = "lqm.selectedPlayableHeroID"
         static let cameraPreset = "lqm.cameraPreset"
         static let showEnemyCasterModels = "lqm.showEnemyCasterModels"
+        static let bootsSpeedEnabled = "lqm.bootsSpeedEnabled"
+        static let softShadowsEnabled = "lqm.softShadowsEnabled"
     }
 
     var selectedPlayableHero: PlayableHeroDefinition {
@@ -160,5 +172,7 @@ final class PerformanceSettings: ObservableObject {
         self.cameraPreset = savedCam ?? .mobaStandard
 
         self.showEnemyCasterModels = defaults.object(forKey: Keys.showEnemyCasterModels) == nil ? true : defaults.bool(forKey: Keys.showEnemyCasterModels)
+        self.bootsSpeedEnabled = defaults.object(forKey: Keys.bootsSpeedEnabled) == nil ? false : defaults.bool(forKey: Keys.bootsSpeedEnabled)
+        self.softShadowsEnabled = defaults.object(forKey: Keys.softShadowsEnabled) == nil ? true : defaults.bool(forKey: Keys.softShadowsEnabled)
     }
 }

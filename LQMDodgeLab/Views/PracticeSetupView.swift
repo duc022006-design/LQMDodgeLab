@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PracticeSetupView: View {
+    @EnvironmentObject private var settings: PerformanceSettings
     @Binding var config: PracticeConfig
     let onBack: () -> Void
     let onStart: () -> Void
@@ -30,6 +31,13 @@ struct PracticeSetupView: View {
                     .foregroundColor(.white)
 
                 Spacer()
+
+                Button("3 Chiêu Benchmark") {
+                    config.selectedHeroIDs = ["grakk_hook", "dieuthuyen_freeze", "elsu_snipe"]
+                    config.speedMultiplier = 1.0
+                }
+                .font(.system(size: 11.5, weight: .bold))
+                .foregroundColor(Color(red: 1.0, green: 0.84, blue: 0.28))
 
                 Button("Chọn tất cả") {
                     config.selectedHeroIDs = HeroSkillDefinition.allSixteen.map(\.id)
@@ -89,6 +97,12 @@ struct PracticeSetupView: View {
                     .toggleStyle(.switch)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.white)
+                    .fixedSize()
+
+                Toggle("Giày 6.2m/s", isOn: $settings.bootsSpeedEnabled)
+                    .toggleStyle(.switch)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(Color(red: 0.24, green: 0.94, blue: 0.62))
                     .fixedSize()
 
                 Spacer()

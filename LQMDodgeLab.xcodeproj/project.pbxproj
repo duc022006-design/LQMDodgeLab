@@ -28,6 +28,14 @@
 		B10000010000000000000014 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000014 /* Assets.xcassets */; };
 		B10000010000000000000015 /* CollisionAndSeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000015 /* CollisionAndSeedTests.swift */; };
 		B10000010000000000000016 /* MOBAControlOverlayUIView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000016 /* MOBAControlOverlayUIView.swift */; };
+		B10000010000000000000017 /* MOBAMapConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000017 /* MOBAMapConfig.swift */; };
+		B10000010000000000000018 /* MOBAMovementController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000018 /* MOBAMovementController.swift */; };
+		B10000010000000000000019 /* MOBAEnvironmentBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000000019 /* MOBAEnvironmentBuilder.swift */; };
+		B1000001000000000000001A /* MOBAHeroHUDAndHitFX.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001A /* MOBAHeroHUDAndHitFX.swift */; };
+		B1000001000000000000001B /* MOBASkillVFXManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001B /* MOBASkillVFXManager.swift */; };
+		B1000001000000000000001C /* LocalModelLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001C /* LocalModelLoader.swift */; };
+		B1000001000000000000001D /* ModelLoadingOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001D /* ModelLoadingOverlayView.swift */; };
+		B1000001000000000000001E /* assets in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000001E /* assets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -63,6 +71,14 @@
 		A10000010000000000000014 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A10000010000000000000015 /* CollisionAndSeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollisionAndSeedTests.swift; sourceTree = "<group>"; };
 		A10000010000000000000016 /* MOBAControlOverlayUIView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MOBAControlOverlayUIView.swift; sourceTree = "<group>"; };
+		A10000010000000000000017 /* MOBAMapConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MOBAMapConfig.swift; sourceTree = "<group>"; };
+		A10000010000000000000018 /* MOBAMovementController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MOBAMovementController.swift; sourceTree = "<group>"; };
+		A10000010000000000000019 /* MOBAEnvironmentBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MOBAEnvironmentBuilder.swift; sourceTree = "<group>"; };
+		A1000001000000000000001A /* MOBAHeroHUDAndHitFX.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MOBAHeroHUDAndHitFX.swift; sourceTree = "<group>"; };
+		A1000001000000000000001B /* MOBASkillVFXManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MOBASkillVFXManager.swift; sourceTree = "<group>"; };
+		A1000001000000000000001C /* LocalModelLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalModelLoader.swift; sourceTree = "<group>"; };
+		A1000001000000000000001D /* ModelLoadingOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelLoadingOverlayView.swift; sourceTree = "<group>"; };
+		A1000001000000000000001E /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = "<group>"; };
 		A20000010000000000000001 /* LQMDodgeLab.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LQMDodgeLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000010000000000000002 /* LQMDodgeLabTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LQMDodgeLabTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -99,6 +115,9 @@
 			children = (
 				G00000010000000000000003 /* App */,
 				G00000010000000000000004 /* Models */,
+				G0000001000000000000000A /* GameplayScale */,
+				G0000001000000000000000B /* VFXGraphics */,
+				G0000001000000000000000C /* AssetLoader */,
 				G00000010000000000000005 /* Engine */,
 				G00000010000000000000006 /* Views */,
 				G00000010000000000000007 /* Resources */,
@@ -158,8 +177,37 @@
 			children = (
 				A10000010000000000000013 /* Info.plist */,
 				A10000010000000000000014 /* Assets.xcassets */,
+				A1000001000000000000001E /* assets */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		G0000001000000000000000A /* GameplayScale */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000017 /* MOBAMapConfig.swift */,
+				A10000010000000000000018 /* MOBAMovementController.swift */,
+			);
+			path = GameplayScale;
+			sourceTree = "<group>";
+		};
+		G0000001000000000000000B /* VFXGraphics */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000000019 /* MOBAEnvironmentBuilder.swift */,
+				A1000001000000000000001A /* MOBAHeroHUDAndHitFX.swift */,
+				A1000001000000000000001B /* MOBASkillVFXManager.swift */,
+			);
+			path = VFXGraphics;
+			sourceTree = "<group>";
+		};
+		G0000001000000000000000C /* AssetLoader */ = {
+			isa = PBXGroup;
+			children = (
+				A1000001000000000000001C /* LocalModelLoader.swift */,
+				A1000001000000000000001D /* ModelLoadingOverlayView.swift */,
+			);
+			path = AssetLoader;
 			sourceTree = "<group>";
 		};
 		G00000010000000000000008 /* LQMDodgeLabTests */ = {
@@ -261,6 +309,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B10000010000000000000014 /* Assets.xcassets in Resources */,
+				B1000001000000000000001E /* assets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -290,6 +339,13 @@
 				B10000010000000000000010 /* PracticeSetupView.swift in Sources */,
 				B10000010000000000000011 /* LeaderboardView.swift in Sources */,
 				B10000010000000000000012 /* SettingsView.swift in Sources */,
+				B10000010000000000000017 /* MOBAMapConfig.swift in Sources */,
+				B10000010000000000000018 /* MOBAMovementController.swift in Sources */,
+				B10000010000000000000019 /* MOBAEnvironmentBuilder.swift in Sources */,
+				B1000001000000000000001A /* MOBAHeroHUDAndHitFX.swift in Sources */,
+				B1000001000000000000001B /* MOBASkillVFXManager.swift in Sources */,
+				B1000001000000000000001C /* LocalModelLoader.swift in Sources */,
+				B1000001000000000000001D /* ModelLoadingOverlayView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -359,14 +415,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = LQMDodgeLab/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 3.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lqmdodgelab.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -381,14 +437,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = LQMDodgeLab/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
+				MARKETING_VERSION = 3.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lqmdodgelab.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
