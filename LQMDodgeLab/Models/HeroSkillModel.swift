@@ -1,52 +1,150 @@
 import Foundation
 import simd
 
-/// Các dạng hình học chiêu thức cần luyện né trong đấu trường.
+/// Các dạng hình học chiêu thức 3D trong đấu trường.
 enum SkillPattern: String, Codable, CaseIterable, Hashable {
-    /// Đạn bay thẳng tốc độ cao (Grakk, Raz, Yorn, Florentino)
+    /// Đạn 3D bay thẳng tốc độ cao (Grakk xích, Raz cầu lửa, Yorn tên thần)
     case linearShot
-    /// Ngắm laser khóa mục tiêu rồi bắn siêu nhanh (Elsu)
+    /// Ngắm tia laser đỏ 3D khóa mục tiêu rồi bắn đạn siêu tốc (Elsu)
     case sniperLock
-    /// Đạn bay đi rồi quay ngược về vị trí xuất phát (Krixi)
+    /// Đạn 3D bay đi rồi quay ngược về vị trí tướng tung chiêu (Krixi)
     case boomerang
-    /// Bắn chùm nhiều tia hình quạt hoặc hội tụ (Tulen, Natalya)
+    /// Bắn chùm 3 luồng đạn 3D hình quạt hoặc hội tụ (Tulen, Natalya)
     case multiFan
-    /// Cảnh báo vòng tròn dưới đất rồi nổ sau độ trễ (Điêu Thuyền, Ilumia)
+    /// Vòng ma trận dưới mặt đất 3D rồi cột băng/ánh sáng trồi lên (Điêu Thuyền, Ilumia)
     case delayedCircle
-    /// Chuỗi 3 vòng nổ liên tiếp dọc hướng di chuyển (Iggy)
+    /// Chuỗi 3 quả cầu lửa 3D nổ liên tiếp đuổi theo hướng chạy (Iggy)
     case mortarChain
-    /// Đạn bay tới điểm đích rồi nổ lan vòng tròn (Gildur, Liliana)
+    /// Đạn 3D bay tới điểm đích rồi nổ vòm cầu năng lượng (Gildur, Liliana)
     case explosiveOrb
-    /// Hành lang chữ nhật cảnh báo rồi quét sóng/chém nhanh (Murad, Dirak)
+    /// Hành lang kiếm khí / sóng năng lượng 3D quét dọc mặt đất (Murad, Dirak)
     case corridorSweep
-    /// Hai lưỡi cắt cong giao nhau tại tiêu điểm (Yue)
+    /// Hai lưỡi cắt bán nguyệt 3D uốn cong giao nhau tại tiêu điểm (Yue)
     case twinScissorArc
-    /// Quả cầu đặt xuống rồi phát sóng xung kích mở rộng (Lorion)
+    /// Lôi cầu 3D lơ lửng phát xung điện từ mở rộng (Lorion)
     case pulseOrb
 }
 
-/// Màu sắc tối ưu cho màn hình OLED (tương phản cao trên nền tối, dễ nhận diện ngoại vi).
+/// Kiểu đặc trưng tạo hình Avatar chân dung & mô hình 3D cho từng tướng.
+enum HeroVisualArchetype: String, Codable, Hashable {
+    case hornedChainArmor   // Grakk
+    case flameBandanaFist   // Raz
+    case hoodedSniperVisor  // Elsu
+    case fairyButterfly     // Krixi
+    case darkHornedMask     // Natalya
+    case frostTiara         // Điêu Thuyền
+    case thunderCrown       // Tulen
+    case solarArcherHalo    // Yorn
+    case goldenKingCrown    // Gildur
+    case nineTailFoxEars    // Liliana
+    case jadeImperialFan    // Yue
+    case magmaGoggles       // Iggy
+    case desertHoodDagger   // Murad
+    case astrolabeRingMage  // Dirak
+    case magneticDarkCrown  // Lorion
+    case divineBlindfoldHalo // Ilumia
+    // Playable champions
+    case twinPistolBeret    // Violet
+    case twinCyberBlades    // Nakroth
+    case ninjaShurikenScarf // Hayate
+    case angelGoldenWings   // Lauriel
+}
+
+/// Màu sắc tối ưu tương phản cao trên nền đấu trường 3D.
 struct SkillColorRGBA: Codable, Hashable {
     let r: Double
     let g: Double
     let b: Double
     let a: Double
 
-    static let hookRed      = SkillColorRGBA(r: 0.96, g: 0.30, b: 0.36, a: 1.0)
-    static let arcaneGreen  = SkillColorRGBA(r: 0.22, g: 0.92, b: 0.56, a: 1.0)
-    static let snipeCrimson = SkillColorRGBA(r: 1.00, g: 0.20, b: 0.24, a: 1.0)
-    static let fireOrange   = SkillColorRGBA(r: 1.00, g: 0.54, b: 0.16, a: 1.0)
-    static let spiritViolet = SkillColorRGBA(r: 0.72, g: 0.42, b: 1.00, a: 1.0)
-    static let butterflyPink = SkillColorRGBA(r: 1.00, g: 0.44, b: 0.78, a: 1.0)
-    static let frostCyan    = SkillColorRGBA(r: 0.26, g: 0.85, b: 1.00, a: 1.0)
-    static let thunderBlue  = SkillColorRGBA(r: 0.30, g: 0.65, b: 1.00, a: 1.0)
-    static let solarGold    = SkillColorRGBA(r: 1.00, g: 0.82, b: 0.22, a: 1.0)
-    static let shadowIndigo = SkillColorRGBA(r: 0.56, g: 0.48, b: 1.00, a: 1.0)
-    static let emeraldBlade = SkillColorRGBA(r: 0.20, g: 0.90, b: 0.75, a: 1.0)
-    static let floralGold   = SkillColorRGBA(r: 0.98, g: 0.76, b: 0.38, a: 1.0)
+    static let hookRed       = SkillColorRGBA(r: 0.96, g: 0.28, b: 0.34, a: 1.0)
+    static let arcaneGreen   = SkillColorRGBA(r: 0.18, g: 0.92, b: 0.54, a: 1.0)
+    static let snipeCrimson  = SkillColorRGBA(r: 1.00, g: 0.18, b: 0.22, a: 1.0)
+    static let fireOrange    = SkillColorRGBA(r: 1.00, g: 0.52, b: 0.14, a: 1.0)
+    static let spiritViolet  = SkillColorRGBA(r: 0.74, g: 0.40, b: 1.00, a: 1.0)
+    static let butterflyPink = SkillColorRGBA(r: 1.00, g: 0.42, b: 0.78, a: 1.0)
+    static let frostCyan     = SkillColorRGBA(r: 0.24, g: 0.86, blue: 1.00, a: 1.0)
+    static let thunderBlue   = SkillColorRGBA(r: 0.28, g: 0.64, blue: 1.00, a: 1.0)
+    static let solarGold     = SkillColorRGBA(r: 1.00, g: 0.82, blue: 0.20, a: 1.0)
+    static let shadowIndigo  = SkillColorRGBA(r: 0.56, g: 0.46, blue: 1.00, a: 1.0)
+    static let emeraldBlade  = SkillColorRGBA(r: 0.16, g: 0.92, blue: 0.74, a: 1.0)
+    static let floralGold    = SkillColorRGBA(r: 0.98, g: 0.78, blue: 0.36, a: 1.0)
+
+    init(r: Double, g: Double, b: Double, a: Double = 1.0) {
+        self.r = r
+        self.g = g
+        self.b = b
+        self.a = a
+    }
+
+    init(r: Double, g: Double, blue: Double, a: Double = 1.0) {
+        self.r = r
+        self.g = g
+        self.b = blue
+        self.a = a
+    }
 }
 
-/// Định nghĩa một vị tướng & chiêu thức tiêu biểu để luyện phản xạ né chiêu.
+/// 4 Vị tướng 3D người chơi có thể chọn điều khiển trong đấu trường.
+struct PlayableHeroDefinition: Identifiable, Codable, Hashable {
+    let id: String
+    let name: String
+    let title: String
+    let roleTag: String
+    let dashSkillName: String
+    let archetype: HeroVisualArchetype
+    let primaryColor: SkillColorRGBA
+    let secondaryColor: SkillColorRGBA
+
+    static let allPlayable: [PlayableHeroDefinition] = [
+        PlayableHeroDefinition(
+            id: "player_nakroth",
+            name: "Nakroth",
+            title: "Lưỡi Đao Phán Xét",
+            roleTag: "Sát Thủ",
+            dashSkillName: "Bồi Thẩm Đoàn",
+            archetype: .twinCyberBlades,
+            primaryColor: SkillColorRGBA(r: 0.18, g: 0.88, b: 1.0),
+            secondaryColor: SkillColorRGBA(r: 0.12, g: 0.24, b: 0.48)
+        ),
+        PlayableHeroDefinition(
+            id: "player_violet",
+            name: "Violet",
+            title: "Tay Súng Quả Cảm",
+            roleTag: "Xạ Thủ",
+            dashSkillName: "Đạn Xuyên Thấu",
+            archetype: .twinPistolBeret,
+            primaryColor: SkillColorRGBA(r: 0.72, g: 0.44, b: 1.0),
+            secondaryColor: SkillColorRGBA(r: 1.0, g: 0.78, b: 0.28)
+        ),
+        PlayableHeroDefinition(
+            id: "player_hayate",
+            name: "Hayate",
+            title: "Tử Thần Ngân Hà",
+            roleTag: "Xạ Thủ",
+            dashSkillName: "Ảnh Biến",
+            archetype: .ninjaShurikenScarf,
+            primaryColor: SkillColorRGBA(r: 0.94, g: 0.26, b: 0.38),
+            secondaryColor: SkillColorRGBA(r: 0.22, g: 0.25, b: 0.38)
+        ),
+        PlayableHeroDefinition(
+            id: "player_lauriel",
+            name: "Lauriel",
+            title: "Đại Thiên Sứ",
+            roleTag: "Pháp Sư",
+            dashSkillName: "Đôi Cánh Thuần Khiết",
+            archetype: .angelGoldenWings,
+            primaryColor: SkillColorRGBA(r: 1.0, g: 0.84, b: 0.30),
+            secondaryColor: SkillColorRGBA(r: 0.92, g: 0.95, b: 1.0)
+        )
+    ]
+
+    static func byID(_ id: String) -> PlayableHeroDefinition {
+        allPlayable.first(where: { $0.id == id }) ?? allPlayable[0]
+    }
+}
+
+/// Định nghĩa 16 vị tướng địch & chiêu thức 3D tiêu biểu để luyện phản xạ né chiêu.
 struct HeroSkillDefinition: Identifiable, Codable, Hashable {
     let id: String
     let heroName: String
@@ -54,27 +152,28 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
     let roleTag: String
     let tip: String
     let pattern: SkillPattern
+    let archetype: HeroVisualArchetype
     let color: SkillColorRGBA
-    /// Thời gian hiện vạch cảnh báo trước khi chiêu kích hoạt (giây)
+    /// Thời gian hiện vạch cảnh báo & mô hình tướng địch gồng chiêu (giây)
     let telegraphDuration: Float
-    /// Tốc độ bay chuẩn (pt/s) đối với chiêu dạng đạn
+    /// Tốc độ bay chuẩn (đơn vị sân/giây)
     let projectileSpeed: Float
-    /// Bán kính hoặc nửa bề rộng vùng sát thương (pt)
+    /// Bán kính hoặc nửa bề rộng vùng sát thương
     let hitRadius: Float
     /// Độ khó cơ bản (1 = Cơ bản, 2 = Trung bình, 3 = Khó)
     let difficultyTier: Int
     /// Điểm cộng khi né thành công
     let baseScore: Int
 
-    /// Bộ 16 chiêu thức lấy cảm hứng từ các vị tướng định hướng quen thuộc trong Liên Quân Mobile.
     static let allSixteen: [HeroSkillDefinition] = [
         HeroSkillDefinition(
             id: "grakk_hook",
             heroName: "Grakk",
             skillName: "Xích Ma Quái",
             roleTag: "Trợ Thủ",
-            tip: "Di chuyển vuông góc với vạch kéo, đừng chạy lùi thẳng hàng.",
+            tip: "Di chuyển vuông góc với hướng móc xích của Grakk, đừng chạy lùi thẳng hàng.",
             pattern: .linearShot,
+            archetype: .hornedChainArmor,
             color: .hookRed,
             telegraphDuration: 0.48,
             projectileSpeed: 540,
@@ -87,8 +186,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Raz",
             skillName: "Cú Đấm Chân Không",
             roleTag: "Pháp Sư",
-            tip: "Cầu lửa to và bay nhanh, giữ khoảng cách để đủ thời gian lách.",
+            tip: "Cầu lửa 3D to và bay nhanh, giữ khoảng cách xa bóng Raz để kịp lách.",
             pattern: .linearShot,
+            archetype: .flameBandanaFist,
             color: .fireOrange,
             telegraphDuration: 0.36,
             projectileSpeed: 480,
@@ -101,8 +201,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Elsu",
             skillName: "Viễn Trình Kích",
             roleTag: "Xạ Thủ",
-            tip: "Tia ngắm đỏ sẽ khóa hướng ngay trước khi bắn — đảo hướng đột ngột lúc tia chớp sáng.",
+            tip: "Tia laser đỏ của Elsu sẽ khóa cứng ngay trước khi nổ súng — ngoặt gấp hoặc Tốc Biến đúng nhịp!",
             pattern: .sniperLock,
+            archetype: .hoodedSniperVisor,
             color: .snipeCrimson,
             telegraphDuration: 0.92,
             projectileSpeed: 1180,
@@ -115,8 +216,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Krixi",
             skillName: "Bướm Ảo",
             roleTag: "Pháp Sư",
-            tip: "Chú ý lượt bay ngược trở về! Tránh đứng lại trên đường bay cũ.",
+            tip: "Cánh bướm bay đi rồi quay ngược về vị trí Krixi! Tránh bước lại vào đường bay cũ.",
             pattern: .boomerang,
+            archetype: .fairyButterfly,
             color: .butterflyPink,
             telegraphDuration: 0.34,
             projectileSpeed: 420,
@@ -129,8 +231,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Natalya",
             skillName: "Ác Quỷ Hội Tụ",
             roleTag: "Pháp Sư",
-            tip: "Chùm 3 tia hẹp, lách sang cạnh ngoài thay vì luồn giữa khe hẹp.",
+            tip: "Chùm 3 bóng ma hẹp, lách hẳn ra rìa ngoài thay vì đứng giữa khe.",
             pattern: .multiFan,
+            archetype: .darkHornedMask,
             color: .arcaneGreen,
             telegraphDuration: 0.42,
             projectileSpeed: 460,
@@ -143,8 +246,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Điêu Thuyền",
             skillName: "Tuyết Liên",
             roleTag: "Pháp Sư",
-            tip: "Vòng băng có độ trễ rõ ràng, đi thẳng ra mép gần nhất ngay khi thấy vòng.",
+            tip: "Vòng ma trận băng dưới mặt đất có độ trễ rõ ràng, chạy thẳng ra mép vòng trước khi trụ băng trồi lên.",
             pattern: .delayedCircle,
+            archetype: .frostTiara,
             color: .frostCyan,
             telegraphDuration: 0.85,
             projectileSpeed: 0,
@@ -157,8 +261,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Tulen",
             skillName: "Lôi Quang",
             roleTag: "Pháp Sư",
-            tip: "3 tia sét tỏa hình quạt rộng; giữ cự ly trung bình sẽ dễ lọt khe giữa 2 tia.",
+            tip: "3 luồng sét tỏa hình quạt rộng; giữ cự ly trung bình sẽ dễ lọt vào khoảng trống giữa 2 tia.",
             pattern: .multiFan,
+            archetype: .thunderCrown,
             color: .thunderBlue,
             telegraphDuration: 0.36,
             projectileSpeed: 500,
@@ -171,8 +276,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Yorn",
             skillName: "Tên Thần",
             roleTag: "Xạ Thủ",
-            tip: "Mũi tên xuyên toàn bản đồ tốc độ cao, quan sát vạch vàng xuất hiện từ mép đấu trường.",
+            tip: "Tên thần ánh sáng xuyên dọc toàn đấu trường, chú ý bóng Yorn phát sáng ở rìa sân.",
             pattern: .linearShot,
+            archetype: .solarArcherHalo,
             color: .solarGold,
             telegraphDuration: 0.50,
             projectileSpeed: 640,
@@ -185,8 +291,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Gildur",
             skillName: "Vụ Nổ Vàng",
             roleTag: "Trợ Thủ",
-            tip: "Đạn nổ lan rộng tại điểm cuối! Tránh đứng gần vùng kết thúc của đường đạn.",
+            tip: "Đạn vàng nổ lan rộng tại vòng đích! Tránh đứng gần tâm điểm nổ cuối đường bay.",
             pattern: .explosiveOrb,
+            archetype: .goldenKingCrown,
             color: .solarGold,
             telegraphDuration: 0.40,
             projectileSpeed: 450,
@@ -199,8 +306,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Liliana",
             skillName: "Hồ Quang Đạn",
             roleTag: "Pháp Sư",
-            tip: "Cầu linh lực bay vừa phải nhưng vùng nổ lớn — nên cắt ngang góc sớm.",
+            tip: "Quả cầu hồ ly nổ vòm năng lượng tím lớn ở cuối — cắt ngang sớm khỏi vùng vòng tròn.",
             pattern: .explosiveOrb,
+            archetype: .nineTailFoxEars,
             color: .spiritViolet,
             telegraphDuration: 0.42,
             projectileSpeed: 360,
@@ -213,8 +321,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Yue",
             skillName: "Cắt Không Gian",
             roleTag: "Pháp Sư",
-            tip: "Hai đường cắt cong hội tụ tại tâm điểm — bước vào vùng trống bên trong hoặc lùi khỏi giao điểm!",
+            tip: "Hai lưỡi cắt ngọc bích cong hội tụ tại tâm điểm — bước vào khoảng rỗng bên trong hoặc lùi khỏi giao điểm!",
             pattern: .twinScissorArc,
+            archetype: .jadeImperialFan,
             color: .emeraldBlade,
             telegraphDuration: 0.56,
             projectileSpeed: 510,
@@ -227,8 +336,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Iggy",
             skillName: "Hỏa Bộc",
             roleTag: "Pháp Sư",
-            tip: "Chuỗi 3 vụ nổ đuổi theo hướng chạy — đổi góc ngoặt 90 độ ngay sau vụ nổ đầu tiên.",
+            tip: "Chuỗi 3 bom lửa dội liên hoàn theo hướng chạy — bẻ góc 90 độ ngay sau nhịp đầu.",
             pattern: .mortarChain,
+            archetype: .magmaGoggles,
             color: .fireOrange,
             telegraphDuration: 0.68,
             projectileSpeed: 0,
@@ -241,8 +351,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Murad",
             skillName: "Ảo Ảnh Trảm",
             roleTag: "Sát Thủ",
-            tip: "Hành lang kiếm khí quét rất nhanh sau khi khóa khung, dùng Lướt hoặc bước ngang tức thì.",
+            tip: "Vệt kiếm khí không gian quét dọc hành lang rất nhanh, dùng Lướt hoặc bước ngang tức thì.",
             pattern: .corridorSweep,
+            archetype: .desertHoodDagger,
             color: .shadowIndigo,
             telegraphDuration: 0.62,
             projectileSpeed: 0,
@@ -255,8 +366,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Dirak",
             skillName: "Thiên Hỏa Trận",
             roleTag: "Pháp Sư",
-            tip: "Dải sóng năng lượng rộng quét ngang đấu trường, ưu tiên Lướt hoặc Tốc Biến nếu bị dồn góc.",
+            tip: "Tường sóng thiên hỏa rộng quét ngang mặt sân, dùng Tốc Biến hoặc Băng Sương nếu bị khóa góc.",
             pattern: .corridorSweep,
+            archetype: .astrolabeRingMage,
             color: .thunderBlue,
             telegraphDuration: 0.72,
             projectileSpeed: 0,
@@ -269,8 +381,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Lorion",
             skillName: "Lôi Cầu",
             roleTag: "Pháp Sư",
-            tip: "Cầu sét đặt gần vị trí bạn rồi phát xung rộng — di chuyển rời khỏi bán kính vòng trước khi đầy.",
+            tip: "Cầu từ trường đen lơ lửng rồi giật sét vùng rộng — chạy khỏi vòng điện trước khi lấp đầy.",
             pattern: .pulseOrb,
+            archetype: .magneticDarkCrown,
             color: .spiritViolet,
             telegraphDuration: 0.88,
             projectileSpeed: 0,
@@ -283,8 +396,9 @@ struct HeroSkillDefinition: Identifiable, Codable, Hashable {
             heroName: "Ilumia",
             skillName: "Thần Trận",
             roleTag: "Pháp Sư",
-            tip: "Trụ ánh sáng giáng trực tiếp ngay dưới chân bạn — giữ nhịp di chuyển liên tục sẽ né dễ dàng.",
+            tip: "Cột sáng thần trận giáng thẳng xuống vị trí chân bạn — di chuyển đều tay sẽ luôn thoát vòng.",
             pattern: .delayedCircle,
+            archetype: .divineBlindfoldHalo,
             color: .floralGold,
             telegraphDuration: 0.78,
             projectileSpeed: 0,

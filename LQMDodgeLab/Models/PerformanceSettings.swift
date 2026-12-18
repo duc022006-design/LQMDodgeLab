@@ -1,21 +1,21 @@
 import Foundation
 import Combine
 
-/// Chế độ tối ưu nhiệt độ & khung hình cho thiết bị iOS.
+/// Chế độ tối ưu nhiệt độ & khung hình cho thiết bị iOS khi chạy đấu trường 3D.
 enum ThermalProfile: String, Codable, CaseIterable, Identifiable {
-    /// Siêu Mát: khóa 45 FPS, tắt hạt trang trí & rung Taptic — lý tưởng luyện lâu không nóng máy
+    /// Siêu Mát: khóa 45 FPS, tắt MSAA 3D, tắt hạt phụ & rung Taptic — cực mát khi luyện lâu
     case ecoCool
-    /// Cân Bằng: 60 FPS ổn định, hiệu ứng sắc nét vừa phải, tự hạ FPS nếu máy ấm
+    /// Cân Bằng: 60 FPS ổn định, khử răng cưa nhẹ, tự hạ hiệu ứng nếu máy ấm
     case balanced
-    /// Phản Xạ Cao: ưu tiên 90/120 FPS (ProMotion) khi máy mát, tự giảm xuống 60/45 FPS ngay khi máy ấm
+    /// ProMotion: mở 120 FPS khi máy mát, tự động hạ về 60/45 FPS ngay khi máy hơi ấm
     case highRefresh
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .ecoCool: return "Siêu Mát (45 FPS)"
-        case .balanced: return "Cân Bằng (60 FPS)"
+        case .ecoCool: return "Siêu Mát (45 FPS · Tắt MSAA)"
+        case .balanced: return "Cân Bằng (60 FPS · Chuẩn 3D)"
         case .highRefresh: return "ProMotion (Tự động 120→60)"
         }
     }
@@ -23,11 +23,11 @@ enum ThermalProfile: String, Codable, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .ecoCool:
-            return "Giảm tối đa tải GPU/CPU và nhiệt lượng. Tắt rung Taptic và hạt trang trí."
+            return "Tắt khử răng cưa đa mẫu, tắt hiệu ứng phụ & Taptic. Chơi 3D lâu vẫn mát máy."
         case .balanced:
-            return "Mượt 60 FPS ổn định, tự giảm hiệu ứng khi cảm biến báo máy ấm."
+            return "Mượt 60 FPS với MSAA 2x sắc nét, tự giảm tải GPU khi cảm biến báo ấm."
         case .highRefresh:
-            return "Tận dụng màn hình 120Hz khi máy mát, tự động hạ về 60/45 FPS nếu máy nóng lên."
+            return "Tận dụng màn 120Hz trên iPhone Pro khi máy mát, tự hạ về 60/45 FPS nếu ấm lên."
         }
     }
 
@@ -36,6 +36,23 @@ enum ThermalProfile: String, Codable, CaseIterable, Identifiable {
         case .ecoCool: return 45
         case .balanced: return 60
         case .highRefresh: return 120
+        }
+    }
+}
+
+/// Góc quay camera 3D trong đấu trường.
+enum ArenaCameraPreset: String, Codable, CaseIterable, Identifiable {
+    /// Góc nghiêng 52° chuẩn MOBA Liên Quân Mobile (có bám nhẹ theo bước di chuyển tướng)
+    case mobaStandard
+    /// Góc nghiêng cao 64° nhìn bao quát toàn sân giúp dễ căn khoảng cách sát mép Hitbox
+    case tacticalHigh
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .mobaStandard: return "3D Chuẩn Liên Quân (52°)"
+        case .tacticalHigh: return "3D Góc Cao Chiến Thuật (64°)"
         }
     }
 }
@@ -55,7 +72,7 @@ enum JoystickStyle: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// Lưu trữ cài đặt hiệu năng & điều khiển người dùng qua UserDefaults.
+/// Lưu trữ cài đặt hiệu năng, góc nhìn 3D, tướng điều khiển & điều khiển người dùng.
 final class PerformanceSettings: ObservableObject {
     static let shared = PerformanceSettings()
 
@@ -93,6 +110,18 @@ final class PerformanceSettings: ObservableObject {
         didSet { defaults.set(showHitboxRing, forKey: Keys.showHitboxRing) }
     }
 
+    @Published var selectedPlayableHeroID: String {
+        didSet { defaults.set(selectedPlayableHeroID, forKey: Keys.selectedPlayableHeroID) }
+    }
+
+    @Published var cameraPreset: ArenaCameraPreset {
+        didSet { defaults.set(cameraPreset.rawValue, forKey: Keys.cameraPreset) }
+    }
+
+    @Published var showEnemyCasterModels: Bool {
+        didSet { defaults.set(showEnemyCasterModels, forKey: Keys.showEnemyCasterModels) }
+    }
+
     private enum Keys {
         static let thermalProfile = "lqm.thermalProfile"
         static let autoThermalProtection = "lqm.autoThermalProtection"
@@ -102,49 +131,34 @@ final class PerformanceSettings: ObservableObject {
         static let joystickStyle = "lqm.joystickStyle"
         static let showThermalBadge = "lqm.showThermalBadge"
         static let showHitboxRing = "lqm.showHitboxRing"
+        static let selectedPlayableHeroID = "lqm.selectedPlayableHeroID"
+        static let cameraPreset = "lqm.cameraPreset"
+        static let showEnemyCasterModels = "lqm.showEnemyCasterModels"
+    }
+
+    var selectedPlayableHero: PlayableHeroDefinition {
+        PlayableHeroDefinition.byID(selectedPlayableHeroID)
     }
 
     private init() {
         let savedProfile = defaults.string(forKey: Keys.thermalProfile).flatMap(ThermalProfile.init(rawValue:))
         self.thermalProfile = savedProfile ?? .balanced
 
-        if defaults.object(forKey: Keys.autoThermalProtection) == nil {
-            self.autoThermalProtection = true
-        } else {
-            self.autoThermalProtection = defaults.bool(forKey: Keys.autoThermalProtection)
-        }
-
-        if defaults.object(forKey: Keys.oledPureDark) == nil {
-            self.oledPureDark = true
-        } else {
-            self.oledPureDark = defaults.bool(forKey: Keys.oledPureDark)
-        }
-
-        if defaults.object(forKey: Keys.soundEnabled) == nil {
-            self.soundEnabled = true
-        } else {
-            self.soundEnabled = defaults.bool(forKey: Keys.soundEnabled)
-        }
-
-        if defaults.object(forKey: Keys.hapticsEnabled) == nil {
-            self.hapticsEnabled = false // Mặc định tắt rung Taptic để tiết kiệm pin & nhiệt
-        } else {
-            self.hapticsEnabled = defaults.bool(forKey: Keys.hapticsEnabled)
-        }
+        self.autoThermalProtection = defaults.object(forKey: Keys.autoThermalProtection) == nil ? true : defaults.bool(forKey: Keys.autoThermalProtection)
+        self.oledPureDark = defaults.object(forKey: Keys.oledPureDark) == nil ? true : defaults.bool(forKey: Keys.oledPureDark)
+        self.soundEnabled = defaults.object(forKey: Keys.soundEnabled) == nil ? true : defaults.bool(forKey: Keys.soundEnabled)
+        self.hapticsEnabled = defaults.object(forKey: Keys.hapticsEnabled) == nil ? false : defaults.bool(forKey: Keys.hapticsEnabled)
 
         let savedJoy = defaults.string(forKey: Keys.joystickStyle).flatMap(JoystickStyle.init(rawValue:))
         self.joystickStyle = savedJoy ?? .floating
 
-        if defaults.object(forKey: Keys.showThermalBadge) == nil {
-            self.showThermalBadge = true
-        } else {
-            self.showThermalBadge = defaults.bool(forKey: Keys.showThermalBadge)
-        }
+        self.showThermalBadge = defaults.object(forKey: Keys.showThermalBadge) == nil ? true : defaults.bool(forKey: Keys.showThermalBadge)
+        self.showHitboxRing = defaults.object(forKey: Keys.showHitboxRing) == nil ? true : defaults.bool(forKey: Keys.showHitboxRing)
+        self.selectedPlayableHeroID = defaults.string(forKey: Keys.selectedPlayableHeroID) ?? PlayableHeroDefinition.allPlayable[0].id
 
-        if defaults.object(forKey: Keys.showHitboxRing) == nil {
-            self.showHitboxRing = true
-        } else {
-            self.showHitboxRing = defaults.bool(forKey: Keys.showHitboxRing)
-        }
+        let savedCam = defaults.string(forKey: Keys.cameraPreset).flatMap(ArenaCameraPreset.init(rawValue:))
+        self.cameraPreset = savedCam ?? .mobaStandard
+
+        self.showEnemyCasterModels = defaults.object(forKey: Keys.showEnemyCasterModels) == nil ? true : defaults.bool(forKey: Keys.showEnemyCasterModels)
     }
 }

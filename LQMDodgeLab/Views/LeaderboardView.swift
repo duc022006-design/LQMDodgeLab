@@ -20,8 +20,8 @@ struct LeaderboardView: View {
                         .clipShape(Capsule())
                 }
 
-                Text("BẢNG THÀNH TÍCH & TỶ LỆ NÉ")
-                    .font(.system(size: 17, weight: .black, design: .rounded))
+                Text("BẢNG THÀNH TÍCH & TỶ LỆ NÉ 16 TƯỚNG")
+                    .font(.system(size: 16.5, weight: .black, design: .rounded))
                     .foregroundColor(.white)
 
                 Spacer()
@@ -86,13 +86,18 @@ struct LeaderboardView: View {
                 }
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 245), spacing: 10)], spacing: 10) {
                         ForEach(HeroSkillDefinition.allSixteen) { hero in
                             let stat = scoreStore.heroStats[hero.id] ?? HeroStatRecord()
                             let accent = Color(red: hero.color.r, green: hero.color.g, blue: hero.color.b)
                             let ratePct = Int((stat.dodgeRate * 100.0).rounded())
 
-                            HStack {
+                            HStack(spacing: 10) {
+                                HeroAvatarView(
+                                    image: HeroAvatarRenderer.shared.avatar(for: hero, size: 88),
+                                    size: 40
+                                )
+
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text("\(hero.heroName) · \(hero.skillName)")
                                         .font(.system(size: 12.5, weight: .bold))
@@ -115,7 +120,7 @@ struct LeaderboardView: View {
                                 .background(accent)
                                 .clipShape(Capsule())
                             }
-                            .padding(11)
+                            .padding(10)
                             .background(Color.white.opacity(0.05))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         }

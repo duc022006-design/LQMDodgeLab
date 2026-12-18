@@ -6,7 +6,7 @@ struct PracticeSetupView: View {
     let onStart: () -> Void
 
     private let columns = [
-        GridItem(.adaptive(minimum: 175), spacing: 10)
+        GridItem(.adaptive(minimum: 195), spacing: 10)
     ]
 
     private let speedOptions: [Float] = [0.75, 1.0, 1.25, 1.5]
@@ -25,8 +25,8 @@ struct PracticeSetupView: View {
                         .clipShape(Capsule())
                 }
 
-                Text("LUYỆN TƯỚNG RIÊNG (\(config.selectedHeroIDs.count)/16)")
-                    .font(.system(size: 17, weight: .black, design: .rounded))
+                Text("PHÒNG TẬP 3D — CHỌN TƯỚNG ĐỊCH (\(config.selectedHeroIDs.count)/16)")
+                    .font(.system(size: 16.5, weight: .black, design: .rounded))
                     .foregroundColor(.white)
 
                 Spacer()
@@ -44,7 +44,7 @@ struct PracticeSetupView: View {
                 .foregroundColor(Color.white.opacity(0.65))
 
                 Button(action: onStart) {
-                    Label("Vào tập", systemImage: "play.fill")
+                    Label("Vào sân 3D", systemImage: "play.fill")
                         .font(.system(size: 13.5, weight: .black))
                         .foregroundColor(.black)
                         .padding(.horizontal, 16)
@@ -60,7 +60,7 @@ struct PracticeSetupView: View {
             // Tùy chỉnh nhanh tốc độ & máu
             HStack(spacing: 16) {
                 HStack(spacing: 6) {
-                    Text("Tốc độ:")
+                    Text("Tốc độ chiêu:")
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(Color.white.opacity(0.75))
                     ForEach(speedOptions, id: \.self) { spd in
@@ -85,7 +85,7 @@ struct PracticeSetupView: View {
                     .foregroundColor(.white)
                     .fixedSize()
 
-                Toggle("Hiện vòng Hitbox", isOn: $config.showHitboxGuides)
+                Toggle("Hiện vòng Hitbox 3D", isOn: $config.showHitboxGuides)
                     .toggleStyle(.switch)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.white)
@@ -95,7 +95,7 @@ struct PracticeSetupView: View {
             }
             .padding(.horizontal, 18)
 
-            // Danh sách 16 tướng
+            // Danh sách 16 tướng với Avatar chân dung riêng từng vị tướng!
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(HeroSkillDefinition.allSixteen) { hero in
@@ -105,37 +105,44 @@ struct PracticeSetupView: View {
                         Button {
                             toggleHero(hero.id)
                         } label: {
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack {
-                                    Circle()
-                                        .fill(accent)
-                                        .frame(width: 9, height: 9)
-                                    Text(hero.heroName)
-                                        .font(.system(size: 14, weight: .heavy))
-                                        .foregroundColor(.white)
-                                    Spacer()
+                            VStack(alignment: .leading, spacing: 7) {
+                                HStack(spacing: 10) {
+                                    HeroAvatarView(
+                                        image: HeroAvatarRenderer.shared.avatar(for: hero, size: 96),
+                                        size: 44
+                                    )
+
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(hero.heroName)
+                                            .font(.system(size: 14.5, weight: .heavy))
+                                            .foregroundColor(.white)
+                                        Text(hero.skillName)
+                                            .font(.system(size: 11.5, weight: .bold))
+                                            .foregroundColor(accent)
+                                            .lineLimit(1)
+                                    }
+
+                                    Spacer(minLength: 2)
+
                                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 18))
                                         .foregroundColor(isSelected ? accent : Color.white.opacity(0.28))
                                 }
 
-                                Text(hero.skillName)
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                    .foregroundColor(accent)
-
                                 Text(hero.tip)
                                     .font(.system(size: 10.5))
-                                    .foregroundColor(Color.white.opacity(0.68))
+                                    .foregroundColor(Color.white.opacity(0.70))
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
                             }
                             .padding(11)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(isSelected ? accent.opacity(0.14) : Color.white.opacity(0.04))
+                            .background(isSelected ? accent.opacity(0.15) : Color.white.opacity(0.04))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(isSelected ? accent.opacity(0.8) : Color.white.opacity(0.10), lineWidth: 1.2)
+                                RoundedRectangle(cornerRadius: 14)
+                                    .stroke(isSelected ? accent.opacity(0.85) : Color.white.opacity(0.10), lineWidth: 1.3)
                             )
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
                         }
                         .buttonStyle(.plain)
                     }

@@ -11,22 +11,32 @@ struct HomeMenuView: View {
     let onOpenLeaderboard: () -> Void
     let onOpenSettings: () -> Void
 
+    private let previewEnemies = Array(HeroSkillDefinition.allSixteen.prefix(6))
+
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 11) {
             // Thanh tiêu đề trên cùng
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("TẬP NÉ CHIÊU LQM")
-                        .font(.system(size: 22, weight: .black, design: .rounded))
-                        .foregroundColor(.white)
-                    Text("16 chiêu thức định hướng · Tối ưu Metal giữ mát iPhone")
-                        .font(.system(size: 12, weight: .medium))
+                    HStack(spacing: 8) {
+                        Text("TẬP NÉ CHIÊU LQM")
+                            .font(.system(size: 21, weight: .black, design: .rounded))
+                            .foregroundColor(.white)
+                        Text("3D ARENA")
+                            .font(.system(size: 10, weight: .black))
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color(red: 1.0, green: 0.82, blue: 0.24))
+                            .clipShape(Capsule())
+                    }
+                    Text("Đấu trường 3D chuẩn MOBA · Avatar 16 tướng · Tối ưu Metal giữ mát")
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundColor(Color.white.opacity(0.65))
                 }
 
                 Spacer()
 
-                // Trạng thái nhiệt độ & FPS trực tiếp
                 ThermalStatusPill(
                     level: thermal.thermalLevel,
                     fps: thermal.effectiveTargetFPS,
@@ -35,70 +45,106 @@ struct HomeMenuView: View {
 
                 Button(action: onOpenLeaderboard) {
                     Label("Thành tích", systemImage: "trophy.fill")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 12.5, weight: .bold))
                         .foregroundColor(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
                         .background(Color.white.opacity(0.10))
                         .clipShape(Capsule())
                 }
 
                 Button(action: onOpenSettings) {
-                    Label("Giữ mát", systemImage: "thermometer.snowflake")
-                        .font(.system(size: 13, weight: .bold))
+                    Label("Giữ mát & 3D", systemImage: "thermometer.snowflake")
+                        .font(.system(size: 12.5, weight: .bold))
                         .foregroundColor(Color(red: 0.35, green: 0.90, blue: 1.0))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color(red: 0.14, green: 0.32, blue: 0.42).opacity(0.45))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
+                        .background(Color(red: 0.14, green: 0.32, blue: 0.42).opacity(0.48))
                         .clipShape(Capsule())
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 14)
+            .padding(.top, 10)
+
+            // Thanh chọn Tướng 3D người chơi điều khiển (Nakroth / Violet / Hayate / Lauriel) kèm Avatar chân dung!
+            HStack(spacing: 10) {
+                Text("TƯỚNG CỦA BẠN:")
+                    .font(.system(size: 11, weight: .black))
+                    .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.24))
+
+                ForEach(PlayableHeroDefinition.allPlayable) { hero in
+                    let selected = settings.selectedPlayableHeroID == hero.id
+                    let accent = Color(red: hero.primaryColor.r, green: hero.primaryColor.g, blue: hero.primaryColor.b)
+                    Button {
+                        settings.selectedPlayableHeroID = hero.id
+                    } label: {
+                        HStack(spacing: 7) {
+                            HeroAvatarView(
+                                image: HeroAvatarRenderer.shared.avatar(for: hero, size: 72),
+                                size: 30
+                            )
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(hero.name)
+                                    .font(.system(size: 12, weight: .heavy))
+                                    .foregroundColor(.white)
+                                Text(hero.dashSkillName)
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundColor(accent)
+                            }
+                        }
+                        .padding(.leading, 5)
+                        .padding(.trailing, 11)
+                        .padding(.vertical, 4)
+                        .background(selected ? accent.opacity(0.22) : Color.white.opacity(0.05))
+                        .overlay(
+                            Capsule().stroke(selected ? accent : Color.white.opacity(0.12), lineWidth: selected ? 1.6 : 1.0)
+                        )
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer()
+            }
+            .padding(.horizontal, 20)
 
             // 3 Thẻ chế độ chơi màn ngang
-            HStack(spacing: 14) {
+            HStack(spacing: 13) {
                 ModeCardButton(
-                    badge: "CHUẨN ĐẤU TRƯỜNG",
+                    badge: "ĐẤU TRƯỜNG 3D",
                     title: "Sinh Tồn",
-                    subtitle: "Độ khó tăng dần theo sóng. Né cả 16 chiêu thức và lập kỷ lục cá nhân.",
-                    statText: "Kỷ lục: \(scoreStore.endlessBestScore) điểm · \(scoreStore.endlessBestSeconds)s",
-                    accentColor: Color(red: 0.15, green: 0.80, blue: 0.98),
+                    subtitle: "Bóng 16 tướng địch hiện ra ở rìa sân 3D tung chiêu tăng tốc theo từng sóng.",
+                    statText: "Kỷ lục: \(scoreStore.endlessBestScore) đ · \(scoreStore.endlessBestSeconds)s",
+                    accentColor: Color(red: 0.15, green: 0.82, blue: 0.98),
                     icon: "flame.fill",
+                    previewAvatars: Array(HeroSkillDefinition.allSixteen.prefix(4)),
                     action: onStartEndless
                 )
 
                 ModeCardButton(
                     badge: "HÔM NAY · \(SplitMix64Generator.todayDateKey())",
                     title: "Thử Thách Ngày",
-                    subtitle: "Chuỗi chiêu cố định theo ngày để luyện vượt mốc phản xạ mỗi ngày.",
-                    statText: "Tốt nhất hôm nay: \(scoreStore.todayDailyBest()) điểm",
+                    subtitle: "Chuỗi chiêu 3D cố định theo ngày để luyện phản xạ và phá kỷ lục mỗi ngày.",
+                    statText: "Hôm nay: \(scoreStore.todayDailyBest()) điểm",
                     accentColor: Color(red: 1.0, green: 0.78, blue: 0.22),
                     icon: "calendar.badge.clock",
+                    previewAvatars: Array(HeroSkillDefinition.allSixteen.dropFirst(4).prefix(4)),
                     action: onStartDaily
                 )
 
                 ModeCardButton(
-                    badge: "16 VỊ TƯỚNG",
-                    title: "Luyện Tướng Riêng",
-                    subtitle: "Chọn riêng Elsu, Grakk, Yue, Iggy... Chỉnh tốc độ đạn và bật máu vô hạn.",
+                    badge: "CHỌN RIÊNG 16 TƯỚNG",
+                    title: "Phòng Tập 3D",
+                    subtitle: "Chọn riêng Elsu, Grakk, Yue, Điêu Thuyền... Chỉnh tốc độ đạn & máu vô hạn.",
                     statText: "Đã né tổng: \(scoreStore.totalSkillsDodged) chiêu",
-                    accentColor: Color(red: 0.68, green: 0.48, blue: 1.0),
+                    accentColor: Color(red: 0.70, green: 0.48, blue: 1.0),
                     icon: "scope",
+                    previewAvatars: previewEnemies,
                     action: onOpenPractice
                 )
             }
             .padding(.horizontal, 20)
-
-            // Thanh hướng dẫn nhanh
-            HStack(spacing: 18) {
-                ControlHintPill(key: "Trái", detail: "Joystick di chuyển")
-                ControlHintPill(key: "LƯỚT", detail: "Chạm hoặc kéo định hướng (4.2s)")
-                ControlHintPill(key: "T.BIẾN", detail: "Dịch chuyển qua chiêu (11s)")
-                ControlHintPill(key: "MIỄN", detail: "Miễn sát thương 0.6s (9.5s)")
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 12)
+            .padding(.bottom, 10)
         }
     }
 }
@@ -110,11 +156,12 @@ private struct ModeCardButton: View {
     let statText: String
     let accentColor: Color
     let icon: String
+    let previewAvatars: [HeroSkillDefinition]
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(badge)
                         .font(.system(size: 10, weight: .heavy))
@@ -125,21 +172,33 @@ private struct ModeCardButton: View {
                         .clipShape(Capsule())
                     Spacer()
                     Image(systemName: icon)
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundColor(accentColor)
                 }
 
                 Text(title)
-                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .font(.system(size: 19, weight: .heavy, design: .rounded))
                     .foregroundColor(.white)
 
                 Text(subtitle)
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 12))
                     .foregroundColor(Color.white.opacity(0.72))
                     .multilineTextAlignment(.leading)
-                    .lineLimit(3)
+                    .lineLimit(2)
 
-                Spacer(minLength: 4)
+                // Hàng Avatar chân dung tướng địch trực quan
+                HStack(spacing: -6) {
+                    ForEach(previewAvatars) { enemy in
+                        HeroAvatarView(
+                            image: HeroAvatarRenderer.shared.avatar(for: enemy, size: 64),
+                            size: 28
+                        )
+                        .overlay(Circle().stroke(Color.black, lineWidth: 1.5))
+                    }
+                }
+                .padding(.top, 2)
+
+                Spacer(minLength: 2)
 
                 HStack {
                     Text(statText)
@@ -151,12 +210,12 @@ private struct ModeCardButton: View {
                         .foregroundColor(accentColor)
                 }
             }
-            .padding(16)
+            .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Color.white.opacity(0.05))
             .overlay(
                 RoundedRectangle(cornerRadius: 18)
-                    .stroke(accentColor.opacity(0.35), lineWidth: 1.2)
+                    .stroke(accentColor.opacity(0.38), lineWidth: 1.2)
             )
             .clipShape(RoundedRectangle(cornerRadius: 18))
         }
@@ -184,32 +243,15 @@ struct ThermalStatusPill: View {
                 .fill(dotColor)
                 .frame(width: 7, height: 7)
             Text("\(level.shortLabel) · \(fps) FPS\(lowPower ? " · Tiết kiệm" : "")")
-                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundColor(.white)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Color.black.opacity(0.55))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Color.black.opacity(0.60))
         .overlay(
             Capsule().stroke(dotColor.opacity(0.45), lineWidth: 1)
         )
         .clipShape(Capsule())
-    }
-}
-
-private struct ControlHintPill: View {
-    let key: String
-    let detail: String
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(key)
-                .font(.system(size: 10.5, weight: .black))
-                .foregroundColor(Color(red: 0.35, green: 0.90, blue: 1.0))
-            Text(detail)
-                .font(.system(size: 11))
-                .foregroundColor(Color.white.opacity(0.68))
-        }
-        .lineLimit(1)
     }
 }

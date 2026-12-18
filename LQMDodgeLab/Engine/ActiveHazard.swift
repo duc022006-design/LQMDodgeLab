@@ -1,22 +1,15 @@
-import SpriteKit
+import SceneKit
 import UIKit
 import simd
 
-/// Loại mô phỏng cụ thể cho từng thực thể chiêu thức đang hoạt động trong đấu trường.
+/// Loại mô phỏng cụ thể cho từng thực thể chiêu thức 3D đang hoạt động trong đấu trường.
 enum HazardBehavior {
-    /// Bay thẳng đơn giản (Grakk, Raz, Yorn, Tulen tia, Natalya tia)
     case linear
-    /// Ngắm laser đuổi nhẹ rồi khóa mục tiêu trước khi bắn siêu tốc (Elsu)
     case sniper(lockRatio: Float, locked: Bool)
-    /// Bay đi đạt maxDistance rồi quay về điểm xuất phát (Krixi)
     case boomerang(maxDistance: Float, returning: Bool, pauseTimer: Float)
-    /// Bay đến đích targetPos rồi kích hoạt vùng nổ vòng tròn splashRadius (Gildur, Liliana)
     case explosiveOrb(targetPos: SIMD2<Float>, splashRadius: Float, detonated: Bool, blastTimer: Float)
-    /// Cảnh báo vòng tròn tại chỗ rồi nổ sau telegraphDuration (Điêu Thuyền, Ilumia, Iggy, Lorion)
     case delayedAoE(blastDuration: Float)
-    /// Hành lang chữ nhật cảnh báo rồi quét sát thương (Murad, Dirak)
     case corridor(length: Float, halfWidth: Float, blastDuration: Float)
-    /// Lưỡi cắt cong theo đường Bézier bậc 2 hội tụ tại giao điểm (Yue)
     case bezierArc(p0: SIMD2<Float>, p1: SIMD2<Float>, p2: SIMD2<Float>, travelDuration: Float, elapsedTravel: Float)
 }
 
@@ -26,8 +19,14 @@ enum HazardPhase {
     case finished
 }
 
-/// Thực thể chiêu thức dạng struct lưu liên tiếp trong mảng — cache-friendly và cực nhẹ CPU.
-struct ActiveHazard {
+enum Projectile3DStyle {
+    case bolt
+    case orb
+    case crescent
+}
+
+/// Thực thể chiêu thức 3D lưu liên tiếp trong mảng phẳng — cực nhẹ CPU và cache-friendly.
+struct ActiveHazard3D {
     let heroID: String
     let heroName: String
     let baseScore: Int
@@ -36,6 +35,7 @@ struct ActiveHazard {
     let speed: Float
     let telegraphDuration: Float
     let countsTowardScore: Bool
+    let projectileStyle: Projectile3DStyle
 
     var phase: HazardPhase = .telegraph
     var phaseTimer: Float = 0
@@ -47,12 +47,12 @@ struct ActiveHazard {
 
     var hasHitPlayer: Bool = false
     var triggeredNearMiss: Bool = false
-    var minDistanceObserved: Float = .greatestFiniteMagnitude
 
-    /// Các SKSpriteNode mượn từ SpritePool (sẽ trả về pool khi finished).
-    var mainNode: SKSpriteNode?
-    var telegraphNode: SKSpriteNode?
-    var fillNode: SKSpriteNode?
+    /// Các node 3D mượn từ Node3DPool (tự trả về pool ngay khi chiêu kết thúc).
+    var projectileNode: SCNNode?
+    var telegraphNode: SCNNode?
+    var fillNode: SCNNode?
+    var eruptionNode: SCNNode?
 }
 
 extension SkillColorRGBA {

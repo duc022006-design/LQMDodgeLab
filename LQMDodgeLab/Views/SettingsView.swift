@@ -18,8 +18,8 @@ struct SettingsView: View {
                         .clipShape(Capsule())
                 }
 
-                Text("TỐI ƯU NHIỆT ĐỘ & CÀI ĐẶT")
-                    .font(.system(size: 17, weight: .black, design: .rounded))
+                Text("GIỮ MÁT, CAMERA 3D & ĐIỀU KHIỂN")
+                    .font(.system(size: 16.5, weight: .black, design: .rounded))
                     .foregroundColor(.white)
 
                 Spacer()
@@ -35,9 +35,9 @@ struct SettingsView: View {
 
             ScrollView {
                 HStack(alignment: .top, spacing: 14) {
-                    // Cột trái: Chế độ giữ mát & FPS
+                    // Cột trái: Chế độ giữ mát 3D & Camera 3D
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("CHẾ ĐỘ KHUNG HÌNH & GIỮ MÁT")
+                        Text("CHẾ ĐỘ KHUNG HÌNH & GIỮ MÁT 3D")
                             .font(.system(size: 11.5, weight: .heavy))
                             .foregroundColor(Color(red: 0.35, green: 0.90, blue: 1.0))
 
@@ -72,33 +72,37 @@ struct SettingsView: View {
                             .buttonStyle(.plain)
                         }
 
-                        // Hộp giải thích cơ chế tản nhiệt phần mềm
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label("Cơ chế chống nóng máy đã bật sẵn", systemImage: "cpu")
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Góc quay Camera Đấu Trường 3D")
                                 .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(Color(red: 0.25, green: 0.92, blue: 0.60))
-                            Text("• Dựng hình 100% bằng SpriteKit/Metal với texture vẽ sẵn (không dùng SKShapeNode hay hiệu ứng blur).\n• Tái sử dụng đối tượng (Object Pool) và tắt hoàn toàn Box2D physics.\n• Tự động dừng GPU về 0% ở màn menu/tạm dừng và hạ FPS theo cảm biến nhiệt iOS.")
-                                .font(.system(size: 11))
-                                .foregroundColor(Color.white.opacity(0.72))
+                                .foregroundColor(Color.white.opacity(0.85))
+                            Picker("", selection: $settings.cameraPreset) {
+                                ForEach(ArenaCameraPreset.allCases) { preset in
+                                    Text(preset.title).tag(preset)
+                                }
+                            }
+                            .pickerStyle(.segmented)
                         }
                         .padding(12)
-                        .background(Color.white.opacity(0.04))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .background(Color.white.opacity(0.05))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
                     .frame(maxWidth: .infinity)
 
-                    // Cột phải: Tùy chỉnh chi tiết
+                    // Cột phải: Tùy chỉnh hiển thị 3D & điều khiển
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("TÙY CHỈNH HỆ THỐNG & ĐIỀU KHIỂN")
+                        Text("TÙY CHỈNH 3D & ĐIỀU KHIỂN")
                             .font(.system(size: 11.5, weight: .heavy))
                             .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.24))
 
                         VStack(spacing: 10) {
-                            Toggle("Tự bảo vệ khi máy ấm (Khuyên bật)", isOn: $settings.autoThermalProtection)
+                            Toggle("Tự bảo vệ khi máy ấm (Tự hạ FPS & tắt MSAA)", isOn: $settings.autoThermalProtection)
                             Divider().background(Color.white.opacity(0.1))
-                            Toggle("Nền đen thuần OLED (Giảm nhiệt màn hình)", isOn: $settings.oledPureDark)
+                            Toggle("Hiện mô hình Tướng Địch 3D tung chiêu rìa sân", isOn: $settings.showEnemyCasterModels)
                             Divider().background(Color.white.opacity(0.1))
-                            Toggle("Hiện vòng Hitbox nhân vật", isOn: $settings.showHitboxRing)
+                            Toggle("Nền đá tối OLED (Giảm nhiệt màn hình)", isOn: $settings.oledPureDark)
+                            Divider().background(Color.white.opacity(0.1))
+                            Toggle("Hiện vòng Hitbox 3D dưới chân tướng", isOn: $settings.showHitboxRing)
                             Divider().background(Color.white.opacity(0.1))
                             Toggle("Hiện nhãn nhiệt độ & FPS trên HUD", isOn: $settings.showThermalBadge)
                             Divider().background(Color.white.opacity(0.1))
@@ -106,7 +110,7 @@ struct SettingsView: View {
                             Divider().background(Color.white.opacity(0.1))
                             Toggle("Rung Taptic Engine (Tắt để mát hơn)", isOn: $settings.hapticsEnabled)
                         }
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.white)
                         .padding(14)
                         .background(Color.white.opacity(0.05))
@@ -123,7 +127,7 @@ struct SettingsView: View {
                             }
                             .pickerStyle(.segmented)
                         }
-                        .padding(14)
+                        .padding(12)
                         .background(Color.white.opacity(0.05))
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                     }

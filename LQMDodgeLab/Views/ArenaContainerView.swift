@@ -1,7 +1,7 @@
 import SwiftUI
-import SpriteKit
+import SceneKit
 
-/// Container đấu trường: gắn SKView tối ưu Metal bên dưới, HUD cực nhẹ (không dùng blur GPU) ở trên.
+/// Container Đấu Trường 3D: Gắn SCNView (Metal 3D) + Lớp cảm ứng MOBA UIKit + Thanh HUD có Avatar tướng trực tiếp.
 struct ArenaContainerView: View {
     let mode: GameMode
     let onExitToHome: () -> Void
@@ -11,7 +11,7 @@ struct ArenaContainerView: View {
     @EnvironmentObject private var thermal: ThermalManager
 
     @StateObject private var hud = ArenaHUDState()
-    @State private var sceneHolder = SceneBox()
+    @State private var controllerHolder = Arena3DBox()
 
     private var shouldPauseGPU: Bool {
         hud.isPausedByUser || hud.gameOverSummary != nil || scenePhase != .active
@@ -19,43 +19,50 @@ struct ArenaContainerView: View {
 
     var body: some View {
         ZStack {
-            OptimizedSKViewRepresentable(
+            OptimizedSCNViewRepresentable(
                 mode: mode,
                 hudState: hud,
-                sceneBox: sceneHolder,
+                box: controllerHolder,
                 targetFPS: thermal.effectiveTargetFPS,
+                enableMSAA: thermal.allowSecondaryEffects && settings.thermalProfile != .ecoCool,
                 isPaused: shouldPauseGPU,
-                oledPureDark: settings.oledPureDark
+                joystickStyle: settings.joystickStyle,
+                oledPureDark: settings.oledPureDark,
+                cameraPreset: settings.cameraPreset,
+                playableHeroID: settings.selectedPlayableHeroID
             )
             .ignoresSafeArea()
 
-            // Thanh HUD phía trên (chỉ re-render khi số nguyên đổi, không có Material blur)
+            // Thanh HUD phía trên (Avatar tướng người chơi + Máu + Điểm + Avatar tướng địch trong Callout + Đổi góc 3D)
             VStack {
-                HStack(spacing: 10) {
-                    // Máu
-                    HStack(spacing: 4) {
+                HStack(spacing: 8) {
+                    // Avatar Tướng người chơi + Thanh tim máu
+                    HStack(spacing: 7) {
+                        HeroAvatarView(
+                            image: HeroAvatarRenderer.shared.avatar(for: settings.selectedPlayableHero, size: 64),
+                            size: 28
+                        )
+
                         if hud.infiniteHP {
                             Image(systemName: "infinity")
-                                .font(.system(size: 14, weight: .bold))
+                                .font(.system(size: 13, weight: .bold))
                                 .foregroundColor(Color(red: 0.35, green: 0.92, blue: 1.0))
-                            Text("Luyện tập")
-                                .font(.system(size: 11.5, weight: .bold))
-                                .foregroundColor(.white)
                         } else {
                             ForEach(0..<hud.maxHP, id: \.self) { idx in
                                 Image(systemName: idx < hud.hp ? "heart.fill" : "heart")
-                                    .font(.system(size: 14))
-                                    .foregroundColor(idx < hud.hp ? Color(red: 1.0, green: 0.30, blue: 0.36) : Color.white.opacity(0.28))
+                                    .font(.system(size: 13))
+                                    .foregroundColor(idx < hud.hp ? Color(red: 0.24, green: 0.92, blue: 0.48) : Color.white.opacity(0.25))
                             }
                         }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.black.opacity(0.62))
+                    .padding(.leading, 5)
+                    .padding(.trailing, 10)
+                    .padding(.vertical, 4)
+                    .background(Color.black.opacity(0.66))
                     .clipShape(Capsule())
 
                     // Điểm & Thời gian & Wave
-                    HStack(spacing: 12) {
+                    HStack(spacing: 10) {
                         Label("\(hud.score)", systemImage: "star.fill")
                             .foregroundColor(Color(red: 1.0, green: 0.84, blue: 0.25))
                         Label("\(hud.elapsedSeconds)s", systemImage: "timer")
@@ -63,23 +70,50 @@ struct ArenaContainerView: View {
                         Text("Sóng \(hud.waveLevel)")
                             .foregroundColor(Color(red: 0.35, green: 0.90, blue: 1.0))
                     }
-                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 12)
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 11)
                     .padding(.vertical, 6)
-                    .background(Color.black.opacity(0.62))
+                    .background(Color.black.opacity(0.66))
                     .clipShape(Capsule())
 
+                    // Thông báo Né sát nút / Trúng chiêu kèm Avatar chân dung Tướng Địch!
                     if !hud.calloutText.isEmpty {
-                        Text(hud.calloutText)
-                            .font(.system(size: 12, weight: .heavy))
-                            .foregroundColor(Color(red: 1.0, green: 0.90, blue: 0.35))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Color.black.opacity(0.68))
-                            .clipShape(Capsule())
+                        HStack(spacing: 6) {
+                            if let enemy = hud.activeEnemyBanner {
+                                HeroAvatarView(
+                                    image: HeroAvatarRenderer.shared.avatar(for: enemy, size: 56),
+                                    size: 24
+                                )
+                            }
+                            Text(hud.calloutText)
+                                .font(.system(size: 11.5, weight: .heavy))
+                                .foregroundColor(Color(red: 1.0, green: 0.90, blue: 0.35))
+                        }
+                        .padding(.leading, hud.activeEnemyBanner != nil ? 4 : 10)
+                        .padding(.trailing, 10)
+                        .padding(.vertical, 4)
+                        .background(Color.black.opacity(0.72))
+                        .clipShape(Capsule())
                     }
 
                     Spacer()
+
+                    // Nút đổi nhanh Góc nhìn Camera 3D ngay trong trận (52° Chuẩn LQM / 64° Góc Cao)
+                    Button {
+                        settings.cameraPreset = (settings.cameraPreset == .mobaStandard) ? .tacticalHigh : .mobaStandard
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "video.fill")
+                                .font(.system(size: 10.5))
+                            Text(settings.cameraPreset == .mobaStandard ? "3D 52°" : "3D 64°")
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        }
+                        .foregroundColor(Color(red: 0.35, green: 0.92, blue: 1.0))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .background(Color.black.opacity(0.66))
+                        .clipShape(Capsule())
+                    }
 
                     if settings.showThermalBadge {
                         ThermalStatusPill(
@@ -91,46 +125,47 @@ struct ArenaContainerView: View {
 
                     Button {
                         hud.isPausedByUser = true
-                        sceneHolder.scene?.setExternallyPaused(true)
+                        controllerHolder.controller?.setExternallyPaused(true)
                     } label: {
                         Image(systemName: "pause.fill")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundColor(.white)
                             .frame(width: 34, height: 34)
-                            .background(Color.black.opacity(0.65))
+                            .background(Color.black.opacity(0.68))
                             .clipShape(Circle())
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
 
                 Spacer()
             }
 
-            // Lớp phủ Tạm dừng (khi bật, SKView.isPaused = true -> 0% GPU!)
+            // Màn hình Tạm dừng (SCNView dừng render -> 0% GPU!)
             if hud.isPausedByUser && hud.gameOverSummary == nil {
                 PauseOverlayView(
                     modeTitle: mode.displayTitle,
                     thermalAdvice: thermal.thermalLevel.adviceText,
                     onResume: {
                         hud.isPausedByUser = false
-                        sceneHolder.scene?.setExternallyPaused(false)
+                        controllerHolder.controller?.setExternallyPaused(false)
                     },
                     onRestart: {
                         hud.isPausedByUser = false
-                        sceneHolder.scene?.restartGame()
+                        controllerHolder.controller?.requestRestart()
                     },
                     onExit: onExitToHome
                 )
             }
 
-            // Bảng tổng kết kết thúc trận
+            // Màn hình Tổng kết
             if let summary = hud.gameOverSummary {
                 GameOverOverlayView(
                     summary: summary,
+                    playableHero: settings.selectedPlayableHero,
                     onReplay: {
                         hud.gameOverSummary = nil
-                        sceneHolder.scene?.restartGame()
+                        controllerHolder.controller?.requestRestart()
                     },
                     onExit: onExitToHome
                 )
@@ -139,56 +174,100 @@ struct ArenaContainerView: View {
         .onChange(of: scenePhase) { newPhase in
             if newPhase != .active && hud.gameOverSummary == nil {
                 hud.isPausedByUser = true
-                sceneHolder.scene?.setExternallyPaused(true)
+                controllerHolder.controller?.setExternallyPaused(true)
             }
         }
     }
 }
 
-/// Tham chiếu nhẹ tới scene hiện tại không kích hoạt re-render SwiftUI.
-final class SceneBox {
-    weak var scene: DodgeArenaScene?
+final class Arena3DBox {
+    var controller: DodgeArena3DController?
 }
 
-/// Wrapper trực tiếp SKView của UIKit để kiểm soát tối đa Metal batching, FPS động và dừng GPU khi rảnh.
-struct OptimizedSKViewRepresentable: UIViewRepresentable {
-    let mode: GameMode
-    let hudState: ArenaHUDState
-    let sceneBox: SceneBox
-    let targetFPS: Int
-    let isPaused: Bool
-    let oledPureDark: Bool
+/// UIView kết hợp SCNView (Metal 3D) ở dưới và MOBAControlOverlayUIView (cảm ứng đa chạm) ở trên.
+final class CombinedArena3DHostView: UIView {
+    let scnView = SCNView()
+    let touchOverlay = MOBAControlOverlayUIView()
 
-    func makeUIView(context: Context) -> SKView {
-        let view = SKView(frame: UIScreen.main.bounds)
-        // Các cờ tối ưu băng thông & batching Metal cực kỳ quan trọng trên iOS:
-        view.allowsTransparency = false
-        view.ignoresSiblingOrder = true
-        view.shouldCullNonVisibleNodes = true
-        view.showsFPS = false
-        view.showsNodeCount = false
-        view.showsDrawCount = false
-        view.isMultipleTouchEnabled = true
-        view.preferredFramesPerSecond = targetFPS
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .black
 
-        let screenBounds = UIScreen.main.bounds
-        let landscapeW = max(screenBounds.width, screenBounds.height)
-        let landscapeH = min(screenBounds.width, screenBounds.height)
-        let initialSize = CGSize(width: max(480, landscapeW), height: max(300, landscapeH))
-        let scene = DodgeArenaScene(size: initialSize, mode: mode, hudState: hudState)
-        sceneBox.scene = scene
-        view.presentScene(scene)
-        return view
+        scnView.preferredFramesPerSecond = 60
+        scnView.allowsCameraControl = false
+        scnView.showsStatistics = false
+        scnView.jitteringEnabled = false
+        scnView.isOpaque = true
+        scnView.backgroundColor = .black
+        addSubview(scnView)
+
+        addSubview(touchOverlay)
     }
 
-    func updateUIView(_ uiView: SKView, context: Context) {
-        if uiView.preferredFramesPerSecond != targetFPS {
-            uiView.preferredFramesPerSecond = targetFPS
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        scnView.frame = bounds
+        touchOverlay.frame = bounds
+    }
+}
+
+struct OptimizedSCNViewRepresentable: UIViewRepresentable {
+    let mode: GameMode
+    let hudState: ArenaHUDState
+    let box: Arena3DBox
+    let targetFPS: Int
+    let enableMSAA: Bool
+    let isPaused: Bool
+    let joystickStyle: JoystickStyle
+    let oledPureDark: Bool
+    let cameraPreset: ArenaCameraPreset
+    let playableHeroID: String
+
+    func makeUIView(context: Context) -> CombinedArena3DHostView {
+        let host = CombinedArena3DHostView(frame: UIScreen.main.bounds)
+        let controller = DodgeArena3DController(mode: mode, hudState: hudState)
+        box.controller = controller
+
+        host.scnView.scene = controller.scene
+        host.scnView.delegate = controller
+        host.scnView.preferredFramesPerSecond = targetFPS
+        host.scnView.antialiasingMode = enableMSAA ? .multisampling2X : .none
+        host.scnView.rendersContinuously = !isPaused
+        host.scnView.isPlaying = !isPaused
+
+        host.touchOverlay.controller = controller
+        host.touchOverlay.hudState = hudState
+        host.touchOverlay.joystickStyle = joystickStyle
+        host.touchOverlay.isOverlayPaused = isPaused
+        return host
+    }
+
+    func updateUIView(_ host: CombinedArena3DHostView, context: Context) {
+        if host.scnView.preferredFramesPerSecond != targetFPS {
+            host.scnView.preferredFramesPerSecond = targetFPS
         }
-        if uiView.isPaused != isPaused {
-            uiView.isPaused = isPaused
+        let desiredAA: SCNAntialiasingMode = enableMSAA ? .multisampling2X : .none
+        if host.scnView.antialiasingMode != desiredAA {
+            host.scnView.antialiasingMode = desiredAA
         }
-        sceneBox.scene?.refreshVisualPreferences()
+        let shouldPlay = !isPaused
+        if host.scnView.isPlaying != shouldPlay {
+            host.scnView.isPlaying = shouldPlay
+            host.scnView.rendersContinuously = shouldPlay
+            host.scnView.scene?.isPaused = isPaused
+        }
+        if host.touchOverlay.joystickStyle != joystickStyle {
+            host.touchOverlay.joystickStyle = joystickStyle
+        }
+        if host.touchOverlay.isOverlayPaused != isPaused {
+            host.touchOverlay.isOverlayPaused = isPaused
+        }
+        box.controller?.requestVisualThemeRefresh()
     }
 }
 
@@ -204,8 +283,8 @@ private struct PauseOverlayView: View {
             Color.black.opacity(0.76).ignoresSafeArea()
 
             VStack(spacing: 14) {
-                Text("TẠM DỪNG")
-                    .font(.system(size: 22, weight: .black, design: .rounded))
+                Text("TẠM DỪNG ĐẤU TRƯỜNG 3D")
+                    .font(.system(size: 20, weight: .black, design: .rounded))
                     .foregroundColor(.white)
 
                 Text(modeTitle)
@@ -256,6 +335,7 @@ private struct PauseOverlayView: View {
 
 private struct GameOverOverlayView: View {
     let summary: RunSummary
+    let playableHero: PlayableHeroDefinition
     let onReplay: () -> Void
     let onExit: () -> Void
 
@@ -264,7 +344,11 @@ private struct GameOverOverlayView: View {
             Color.black.opacity(0.80).ignoresSafeArea()
 
             VStack(spacing: 14) {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    HeroAvatarView(
+                        image: HeroAvatarRenderer.shared.avatar(for: playableHero, size: 88),
+                        size: 40
+                    )
                     Text("KẾT THÚC LƯỢT TẬP")
                         .font(.system(size: 20, weight: .black, design: .rounded))
                         .foregroundColor(.white)
@@ -279,7 +363,7 @@ private struct GameOverOverlayView: View {
                     }
                 }
 
-                HStack(spacing: 16) {
+                HStack(spacing: 14) {
                     SummaryStatTile(label: "Điểm số", value: "\(summary.score)", color: Color(red: 1.0, green: 0.84, blue: 0.25))
                     SummaryStatTile(label: "Sinh tồn", value: "\(summary.survivedSeconds)s", color: .white)
                     SummaryStatTile(label: "Đã né", value: "\(summary.skillsDodged)", color: Color(red: 0.24, green: 0.92, blue: 0.60))
@@ -328,7 +412,7 @@ private struct SummaryStatTile: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundColor(Color.white.opacity(0.68))
         }
-        .frame(width: 92, height: 60)
+        .frame(width: 92, height: 58)
         .background(Color.white.opacity(0.06))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
