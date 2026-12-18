@@ -196,7 +196,7 @@ final class CombinedArena3DHostView: UIView {
         scnView.preferredFramesPerSecond = 60
         scnView.allowsCameraControl = false
         scnView.showsStatistics = false
-        scnView.jitteringEnabled = false
+        scnView.isJitteringEnabled = false
         scnView.isOpaque = true
         scnView.backgroundColor = .black
         addSubview(scnView)
